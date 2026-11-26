@@ -26,6 +26,8 @@ class Config:
     width: int = 1280
     height: int = 720
     mirror: bool = True
+    threaded_camera: bool = True          # capture on a background thread, always use the newest frame
+    profile: bool = False                 # print per-stage timings on exit
 
     # Detection (Section 3)
     model_path: Path = PROJECT_ROOT / "models" / "hand_landmarker.task"
