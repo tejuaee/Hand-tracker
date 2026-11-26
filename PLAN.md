@@ -201,7 +201,7 @@ class Hand:
 | M3 | Smooth, stable rig, plus normalized `Hand` objects and features | 5, 6 | built |
 | M4 | Recorder working; first labelled dataset | 8 | recorder built; dataset needs recording |
 | M5 | Rule-based gestures fire on-screen events | 7 | built |
-| M6 | Trained classifier and gestures driving real OS commands | 7, 9 | built; untested live |
+| M6 | Trained classifier and gestures driving real OS commands | 7, 9 | built; commands untested live |
 
 Notes from building M1–M3:
 - Runs on the system Python 3.9 (MediaPipe 1.2.3 still ships wheels for it), so 3.11 isn't required.
@@ -215,3 +215,11 @@ Notes from building M4–M6:
 - Commands start disarmed; `C` arms them. Bindings live in `gestures.yaml`.
 - Not built: circle and pinch-drag gestures, a WebSocket event feed, and a classifier for recorded sequences (swipes are rule-based; sequences are recorded for later).
 - Not yet verified on a live webcam: the full app loop, pynput key sending (needs Accessibility permission), and the trained model on real recorded data. Tests cover these pieces with synthetic hands and a fake key sender, plus one real photo run end to end.
+
+Notes from finishing Sections 1–9:
+- Section 2: background capture thread (`ThreadedCamera`), on by default. Live on the FaceTime camera: 29.4 FPS vs 24.3 without it. The 30 FPS camera is now the limit, so the 30+ FPS target is met as far as a 30 FPS camera allows.
+- Section 2: picks the first camera with a real picture (an iPhone Continuity Camera can open but send only black frames), `N` switches camera, and on-screen warnings appear for a black picture or low light.
+- Section 4: 3D side view (`W`) and per-stage timing panel (`P`).
+- Section 9: `pipeline.py` is shared by the app, `replay` (video regression against expected JSON), and `bench` (headless timings). `record_clip` records fixtures. The tracker prefers matching the same Left/Right label, so crossing hands keep their IDs.
+- Waiting on you: record at least one clip into `tests/fixtures/`. Until then the replay regression test is skipped.
+- Saved for the commands session: Section 7's pinch-drag and circle gestures, and the WebSocket event feed.
