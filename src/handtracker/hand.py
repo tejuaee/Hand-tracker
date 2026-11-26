@@ -83,6 +83,7 @@ class _Track:
         self.id = track_id
         self.last_seen_ms = 0
         self.last_wrist: Optional[np.ndarray] = None
+        self.handedness: Optional[str] = None
         self.history: Deque[Hand] = deque(maxlen=cfg.history_length)
         self.image_filter = OneEuroFilter(cfg.filter_min_cutoff, cfg.filter_beta_image, cfg.filter_d_cutoff)
         self.world_filter = OneEuroFilter(cfg.filter_min_cutoff, cfg.filter_beta_world, cfg.filter_d_cutoff)
@@ -118,6 +119,7 @@ class HandTracker:
 
             track.last_seen_ms = timestamp_ms
             track.last_wrist = det.image_pts[sk.WRIST, :2].copy()
+            track.handedness = det.handedness
 
             hand = Hand(
                 id=track.id,
@@ -139,8 +141,14 @@ class HandTracker:
 
         return hands
 
+    # Added to the matching cost when Left/Right labels disagree. When two hands cross,
+    # their wrists pass close together and nearest-wrist alone can swap their IDs.
+    # Kept small because MediaPipe's label occasionally flickers for a frame.
+    HANDEDNESS_PENALTY = 0.08
+
     def _match(self, detections: List[DetectedHand]) -> List[Optional[_Track]]:
-        """Greedy nearest-wrist matching between detections and existing tracks."""
+        """Greedy matching between detections and existing tracks: nearest wrist,
+        preferring the same handedness."""
         pairs = []
         for di, det in enumerate(detections):
             wrist = det.image_pts[sk.WRIST, :2]
@@ -149,7 +157,8 @@ class HandTracker:
                     continue
                 dist = float(np.linalg.norm(wrist - track.last_wrist))
                 if dist <= self.cfg.track_match_distance:
-                    pairs.append((dist, di, track))
+                    cost = dist + (self.HANDEDNESS_PENALTY if det.handedness != track.handedness else 0.0)
+                    pairs.append((cost, di, track))
         pairs.sort(key=lambda p: p[0])
 
         result: List[Optional[_Track]] = [None] * len(detections)
