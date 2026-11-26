@@ -1,5 +1,11 @@
-"""Gesture recognition (milestone M5). Not built yet.
+"""Gesture recognition (Section 7).
 
-Planned interface: a Gesture takes a Hand and its HandFeatures each frame and
-returns a GestureEvent or None. See PLAN.md Section 7.
+Per frame: a pose classifier (rules or a trained model) labels each hand, a
+debouncer turns noisy labels into clean events, and a swipe detector watches
+hand motion. Everything comes out as GestureEvents on an EventBus.
 """
+
+from .events import EventBus, GestureEvent
+from .engine import GestureEngine
+
+__all__ = ["EventBus", "GestureEvent", "GestureEngine"]
