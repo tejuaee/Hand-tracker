@@ -32,6 +32,9 @@ python3 -m venv .venv
 | `0`–`9` | pick the label to record |
 | `L` `B` `F` | landmark numbers, bounding box, feature panel |
 | `S` `M` | smoothing on/off, mirror on/off |
+| `N` | switch to the next camera |
+
+**Camera choice:** by default the app uses the first camera that shows a real picture. Some cameras open fine but only send black frames, such as an iPhone Continuity Camera that isn't streaming, and macOS reorders cameras when the phone connects. If the image is black, the app says so on screen; press `N` or pass `--camera 1`.
 
 The feature panel shows the hand's current pose in brackets, and each finger as `T I M R P` with `+` extended, `~` half, `-` curled.
 
