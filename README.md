@@ -31,6 +31,8 @@ python3 -m venv .venv
 | `V` | switch recorder between static poses and sequences |
 | `0`–`9` | pick the label to record |
 | `L` `B` `F` | landmark numbers, bounding box, feature panel |
+| `W` | 3D side view of the hand (slowly rotating) |
+| `P` | per-stage timings (camera, detect, track, features, gestures, render, display) |
 | `S` `M` | smoothing on/off, mirror on/off |
 | `N` | switch to the next camera |
 
@@ -54,12 +56,30 @@ Bindings live in [gestures.yaml](gestures.yaml): keys, clicks, scrolls, shell co
 
 The label lists are in `src/handtracker/config.py` (`static_labels`, `sequence_labels`). Any label you add there can be trained and bound in `gestures.yaml`.
 
+## Testing and performance
+
+```bash
+.venv/bin/python -m pytest                                  # unit tests (synthetic hands, no camera)
+.venv/bin/python -m handtracker.bench                       # headless FPS + stage timings on the webcam
+.venv/bin/handtracker --profile                             # timings printed when you quit
+```
+
+**Regression clips.** Record a short clip, save what the pipeline sees as the expected result, and the test suite replays it from then on:
+
+```bash
+.venv/bin/python -m handtracker.record_clip tests/fixtures/open_then_swipe.mp4 --seconds 8
+.venv/bin/python -m handtracker.replay tests/fixtures/open_then_swipe.mp4 --save     # writes .json
+.venv/bin/python -m handtracker.replay tests/fixtures/open_then_swipe.mp4 --expect   # PASS / FAIL
+```
+
+On this Mac's FaceTime camera (30 FPS) the app runs at about 29 FPS with the background capture thread, and about 24 without it (`--no-thread`).
+
 ## Layout
 
 ```
 src/handtracker/
   skeleton.py     landmark names + bone topology
-  camera.py       capture, mirroring, timestamps
+  camera.py       capture (threaded), mirroring, timestamps, black/low-light checks
   detector.py     MediaPipe wrapper (adaptive 1-hand / 2-hand) -> numpy
   filters.py      One Euro filter
   hand.py         Hand model, tracking IDs, smoothing, normalization, history
@@ -69,6 +89,11 @@ src/handtracker/
   commands.py     gestures.yaml -> keys / clicks / scroll / shell
   train.py        trains the pose classifier
   renderer.py     rig + HUD drawing
+  pipeline.py     detect -> track -> features -> gestures, shared by app/replay/bench
+  profiler.py     per-stage timings
+  replay.py       run a video through the pipeline, compare with expected JSON
+  bench.py        headless benchmark
+  record_clip.py  record test clips
   main.py         app loop + CLI
 tests/            .venv/bin/python -m pytest
 ```
