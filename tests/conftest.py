@@ -74,3 +74,34 @@ def random_rotation(rng: np.random.Generator) -> np.ndarray:
     if np.linalg.det(q) < 0:
         q[:, 0] = -q[:, 0]
     return q
+
+
+def hand_obj(world, hid=1, handedness="Right", mirrored=False, ts=0, image=None, history=None):
+    from collections import deque
+    from handtracker.hand import Hand
+    return Hand(id=hid, handedness=handedness, score=1.0,
+                image_pts=np.zeros((21, 3)) if image is None else image,
+                world_pts=world, timestamp_ms=ts, mirrored=mirrored,
+                history=deque() if history is None else history)
+
+
+POSES = {
+    "open_palm": {},
+    "fist": {"thumb": THUMB_CURL, "index": CURL, "middle": CURL, "ring": CURL, "pinky": CURL},
+    "point": {"thumb": THUMB_CURL, "middle": CURL, "ring": CURL, "pinky": CURL},
+    "peace": {"thumb": THUMB_CURL, "ring": CURL, "pinky": CURL},
+    "thumbs_up": {"index": CURL, "middle": CURL, "ring": CURL, "pinky": CURL},
+}
+
+
+def pose(name: str) -> np.ndarray:
+    if name in POSES:
+        return make_hand(POSES[name])
+    if name == "ok":
+        pts = make_hand({"index": (20.0, 40.0, 30.0)})
+    elif name == "pinch":
+        pts = make_hand({"index": (20.0, 40.0, 30.0), "middle": CURL, "ring": CURL, "pinky": CURL})
+    else:
+        raise KeyError(name)
+    pts[sk.THUMB_TIP] = pts[sk.INDEX_TIP] + np.array([0.004, 0.0, 0.0])
+    return pts
