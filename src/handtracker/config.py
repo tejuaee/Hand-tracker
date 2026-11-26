@@ -21,7 +21,7 @@ DEFAULT_FINGER_COLORS: Dict[str, Tuple[int, int, int]] = {
 @dataclass
 class Config:
     # Camera (Section 2)
-    camera_index: int = 0
+    camera_index: Optional[int] = None   # None = pick the first camera with a real picture
     video_path: Optional[str] = None      # read from a file instead of the webcam
     width: int = 1280
     height: int = 720
