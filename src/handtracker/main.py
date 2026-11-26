@@ -11,7 +11,7 @@ from typing import Optional, Sequence
 import cv2
 
 from . import features
-from .camera import Camera, CameraError
+from .camera import Camera, CameraError, find_camera
 from .commands import BindingError, CommandDispatcher
 from .config import Config
 from .detector import HandDetector
@@ -21,11 +21,14 @@ from .recorder import Recorder
 from .renderer import HudStatus, Renderer
 
 EVENT_SHOW_MS = 1200
+BLACK_WARN_FRAMES = 45          # about 1.5 s of black frames before warning
+MAX_CAMERAS = 4
 
 
 def parse_args(argv: Optional[Sequence[str]] = None) -> Config:
     p = argparse.ArgumentParser(description="Real-time hand tracking with a rig overlay and gestures.")
-    p.add_argument("--camera", type=int, default=0, help="camera index (default 0)")
+    p.add_argument("--camera", type=int, default=None,
+                   help="camera index (default: first camera that shows a picture)")
     p.add_argument("--video", help="read from a video file instead of the camera")
     p.add_argument("--width", type=int, default=1280)
     p.add_argument("--height", type=int, default=720)
@@ -64,8 +67,17 @@ def run(cfg: Config) -> int:
         print(f"error in {cfg.commands_path}: {e}", file=sys.stderr)
         return 1
 
+    index = cfg.camera_index
+    if index is None and cfg.video_path is None:
+        print("[camera] looking for a camera with a picture...")
+        index = find_camera()
+        if index is None:
+            print("[camera] no camera showed a picture; trying camera 0 (press N in the app to switch)")
+            index = 0
+        else:
+            print(f"[camera] using camera {index}")
     try:
-        camera = Camera(cfg.camera_index, cfg.width, cfg.height, cfg.mirror, cfg.video_path)
+        camera = Camera(index or 0, cfg.width, cfg.height, cfg.mirror, cfg.video_path)
     except CameraError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -139,6 +151,8 @@ def run(cfg: Config) -> int:
             status.event = last_event["text"] if ts < last_event["until"] else None
             status.recording = recorder.recording
             status.rec_line = _rec_line(recorder)
+            status.warning = (f"Camera {camera.index} shows a black image. Press N to try the next camera."
+                              if camera.black_frames > BLACK_WARN_FRAMES else None)
             renderer.draw_hud(frame, status)
 
             cv2.imshow(cfg.window_name, frame)
@@ -167,6 +181,10 @@ def run(cfg: Config) -> int:
                           + (f" -> {saved}" if saved else ""))
             elif key == ord("v"):
                 recorder.toggle_mode()
+            elif key == ord("n") and cfg.video_path is None:
+                camera = _next_camera(camera, cfg)
+                w, h = camera.resolution
+                cv2.resizeWindow(cfg.window_name, w, h)
             elif ord("0") <= key <= ord("9"):
                 recorder.select(key - ord("0"))
 
@@ -180,6 +198,22 @@ def run(cfg: Config) -> int:
         detector.close()
         cv2.destroyAllWindows()
     return 0
+
+
+def _next_camera(current: Camera, cfg: Config) -> Camera:
+    """Switch to the next camera index that opens, wrapping around."""
+    mirror = current.mirror
+    current.release()
+    for step in range(1, MAX_CAMERAS + 1):
+        index = (current.index + step) % MAX_CAMERAS
+        try:
+            cam = Camera(index, cfg.width, cfg.height, mirror)
+        except CameraError:
+            continue
+        print(f"[camera] switched to camera {index}")
+        return cam
+    # Nothing else opened: go back to the original.
+    return Camera(current.index, cfg.width, cfg.height, mirror)
 
 
 def _rec_line(rec: Recorder) -> str:
