@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -30,6 +30,10 @@ class Config:
     # Detection (Section 3)
     model_path: Path = PROJECT_ROOT / "models" / "hand_landmarker.task"
     max_hands: int = 2
+    # With max_hands > 1, track with a fast 1-hand model and scan for more hands every N frames.
+    # MediaPipe re-runs palm detection every frame while it can't find all max_hands hands,
+    # which roughly doubles detection time when only one hand is visible.
+    second_hand_scan_interval: int = 10
     min_detection_confidence: float = 0.6
     min_presence_confidence: float = 0.5
     min_tracking_confidence: float = 0.5
@@ -60,3 +64,30 @@ class Config:
     finger_curled_min: float = 160.0
     thumb_extended_max: float = 50.0      # summed MCP+IP flexion
     thumb_curled_min: float = 90.0
+
+    # Recorder (Section 8)
+    data_dir: Path = PROJECT_ROOT / "data"
+    # Number keys 0-9 select a label. Static poses are single frames; sequences are motions.
+    static_labels: List[str] = field(default_factory=lambda: [
+        "none", "open_palm", "fist", "point", "peace", "thumbs_up", "pinch", "ok",
+    ])
+    sequence_labels: List[str] = field(default_factory=lambda: [
+        "none", "swipe_left", "swipe_right", "swipe_up", "swipe_down",
+    ])
+
+    # Gestures (Section 7)
+    classifier: str = "auto"              # "rules" | "ml" | "auto" (ml if a trained model exists)
+    classifier_path: Path = PROJECT_ROOT / "models" / "gesture_classifier.joblib"
+    ml_min_confidence: float = 0.7
+    pinch_max: float = 0.35               # thumb-index tip distance / palm size
+    pose_hold_ms: int = 150               # a pose must hold this long before it fires
+    pose_long_hold_ms: int = 800          # then "<pose>_hold" fires once
+    pose_refire_cooldown_ms: int = 400    # ignore the same pose flickering back on
+    swipe_window_ms: int = 350
+    swipe_min_distance: float = 0.18      # in image widths/heights
+    swipe_axis_ratio: float = 2.0         # dominant axis must beat the other by this much
+    swipe_cooldown_ms: int = 800
+
+    # Commands (Section 7)
+    commands_path: Path = PROJECT_ROOT / "gestures.yaml"
+    commands_armed: bool = False          # off by default: events are logged, not executed
