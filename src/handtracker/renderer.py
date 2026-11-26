@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 import cv2
@@ -27,6 +27,8 @@ class DebugFlags:
     show_indices: bool = False
     show_bbox: bool = False
     show_features: bool = True
+    show_world: bool = False      # 3D side view of the first hand
+    show_profile: bool = False    # per-stage timings
 
 
 class Renderer:
@@ -95,6 +97,45 @@ class Renderer:
             _text(frame, line, (max(wx - 40, 4), y), 0.5)
             y += 18
 
+    # ---- 3D side view ---------------------------------------------------
+
+    def draw_world_view(self, frame: np.ndarray, hand: Hand, t_s: float, size: int = 240) -> None:
+        """Inset in the bottom-right corner: the hand's 3D world landmarks, slowly
+        turning around the vertical axis so depth is visible."""
+        h, w = frame.shape[:2]
+        size = min(size, h // 2, w // 3)
+        x0, y0 = w - size - 10, h - size - 50
+        roi = frame[y0:y0 + size, x0:x0 + size]
+        roi[:] = (roi * 0.35).astype(roi.dtype)        # darken the background
+        cv2.rectangle(frame, (x0, y0), (x0 + size, y0 + size), (90, 90, 90), 1, cv2.LINE_AA)
+
+        pts = hand.world_pts - hand.world_pts.mean(axis=0)
+        a = t_s * 0.8                                   # radians; about one turn per 8 s
+        rot = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+        pts = pts @ rot.T
+        scale = size / 0.22                             # pixels per metre: a hand is ~0.2 m
+        px = np.column_stack([pts[:, 0] * scale + x0 + size / 2,
+                              pts[:, 1] * scale + y0 + size / 2]).round().astype(int)
+        depth = pts[:, 2]
+
+        bones = [(a_, b_, self.cfg.palm_color) for a_, b_ in sk.PALM_BONES]
+        for name, fb in sk.FINGER_BONES.items():
+            bones += [(a_, b_, self.cfg.finger_colors[name]) for a_, b_ in fb]
+        # Painter's algorithm: far bones first.
+        for a_, b_, color in sorted(bones, key=lambda b: -(depth[b[0]] + depth[b[1]])):
+            cv2.line(frame, tuple(px[a_]), tuple(px[b_]), color, 3, cv2.LINE_AA)
+        for idx in np.argsort(-depth):
+            cv2.circle(frame, tuple(px[idx]), 4, self._joint_color[idx], -1, cv2.LINE_AA)
+        _text(frame, f"3D  #{hand.id} {hand.handedness}", (x0 + 6, y0 + 18), 0.45)
+
+    def draw_profile(self, frame: np.ndarray, timings: Dict[str, float]) -> None:
+        h, w = frame.shape[:2]
+        lines = [f"{k:<9}{v:5.1f} ms" for k, v in timings.items()]
+        y = 24
+        for line in lines:
+            _text(frame, line, (w - 190, y), 0.5)
+            y += 20
+
     # ---- HUD ------------------------------------------------------------
 
     def draw_hud(self, frame: np.ndarray, status: "HudStatus") -> None:
@@ -112,8 +153,8 @@ class Renderer:
         _text(frame, cmd, (10, y), 0.55, RED if status.commands_armed else WHITE)
         y += 30
 
-        if status.warning:
-            _text(frame, status.warning, (10, y), 0.7, RED, 2)
+        for warning in status.warnings:
+            _text(frame, warning, (10, y), 0.7, RED, 2)
             y += 30
 
         if status.event:
@@ -124,7 +165,7 @@ class Renderer:
             _text(frame, status.rec_line, (10, y), 0.6, RED if status.recording else WHITE)
 
         h = frame.shape[0]
-        _text(frame, "Q quit  L labels  B box  F features  S smooth  M mirror  C commands  N camera", (10, h - 30), 0.45)
+        _text(frame, "Q quit  L labels  B box  F features  W 3D  P timings  S smooth  M mirror  C commands  N camera", (10, h - 30), 0.45)
         _text(frame, "R record  V static/sequence  0-9 pick label", (10, h - 12), 0.45)
 
 
@@ -141,7 +182,7 @@ class HudStatus:
     event: Optional[str] = None
     recording: bool = False
     rec_line: Optional[str] = None
-    warning: Optional[str] = None
+    warnings: List[str] = field(default_factory=list)
 
 
 def _text(frame: np.ndarray, text: str, org: Tuple[int, int], scale: float,
