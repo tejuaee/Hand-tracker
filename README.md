@@ -18,6 +18,8 @@ python3 -m venv .venv
 ## Run
 
 ```bash
+npm run dev                        # sets up .venv + model on first run, then starts the app
+npm run dev -- --max-hands 1       # args after -- pass through
 .venv/bin/handtracker              # or: .venv/bin/python -m handtracker
 .venv/bin/handtracker --max-hands 1 --classifier rules
 .venv/bin/handtracker --video clip.mp4
