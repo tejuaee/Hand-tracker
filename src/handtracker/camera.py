@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import sys
+import threading
 import time
-from typing import Optional, Tuple
+from typing import Any, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -15,6 +16,7 @@ class CameraError(RuntimeError):
 
 
 BLACK_FRAME_MEAN = 3.0   # mean pixel value below this counts as a black frame
+LOW_LIGHT_MEAN = 45.0    # below this, tracking gets unreliable
 
 
 def _open(index: int) -> cv2.VideoCapture:
@@ -53,9 +55,10 @@ def find_camera(max_index: int = 4, warmup_s: float = 2.0) -> Optional[int]:
 
 
 class Camera:
-    """Yields (frame, timestamp_ms) pairs.
+    """Yields (frame, timestamp_ms) pairs, one per read, in order.
 
     Timestamps are strictly increasing, which MediaPipe's VIDEO mode requires.
+    `capture` lets tests pass a fake object with read/isOpened/get/set/release.
     """
 
     def __init__(
@@ -65,12 +68,17 @@ class Camera:
         height: int = 720,
         mirror: bool = True,
         video_path: Optional[str] = None,
+        capture: Any = None,
     ) -> None:
         self.mirror = mirror
         self.index = index
         self._is_file = video_path is not None
-        self._cap = cv2.VideoCapture(video_path) if self._is_file else _open(index)
+        if capture is not None:
+            self._cap = capture
+        else:
+            self._cap = cv2.VideoCapture(video_path) if self._is_file else _open(index)
         self.black_frames = 0           # consecutive black frames, to warn about a dead camera
+        self.brightness = 0.0           # smoothed mean pixel value, to warn about low light
 
         if not self._cap.isOpened():
             if self._is_file:
@@ -81,7 +89,7 @@ class Camera:
                 "System Settings > Privacy & Security > Camera."
             )
 
-        if not self._is_file:
+        if not self._is_file and capture is None:
             self._set_resolution(width, height)
 
         self._fps = self._cap.get(cv2.CAP_PROP_FPS) or 30.0
@@ -96,6 +104,14 @@ class Camera:
                 return
 
     @property
+    def is_file(self) -> bool:
+        return self._is_file
+
+    @property
+    def low_light(self) -> bool:
+        return self.black_frames == 0 and 0 < self.brightness < LOW_LIGHT_MEAN
+
+    @property
     def resolution(self) -> Tuple[int, int]:
         return (
             int(self._cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
@@ -107,8 +123,12 @@ class Camera:
         ok, frame = self._cap.read()
         if not ok or frame is None:
             return None
-        # Sample every 4th pixel: plenty to spot a black frame, and cheap.
-        self.black_frames = self.black_frames + 1 if frame[::4, ::4].mean() < BLACK_FRAME_MEAN else 0
+
+        # Sample every 4th pixel: plenty to judge brightness, and cheap.
+        mean = float(frame[::4, ::4].mean())
+        self.black_frames = self.black_frames + 1 if mean < BLACK_FRAME_MEAN else 0
+        self.brightness = mean if self.brightness == 0 else 0.95 * self.brightness + 0.05 * mean
+
         if self.mirror:
             frame = cv2.flip(frame, 1)
 
@@ -130,3 +150,69 @@ class Camera:
 
     def __exit__(self, *exc) -> None:
         self.release()
+
+
+class ThreadedCamera(Camera):
+    """Captures on a background thread and hands out only the newest frame.
+
+    Without this, capture and processing take turns: whenever processing runs
+    longer than one frame interval, the app falls behind the camera and the
+    picture lags. Here the next frame is captured during processing, and stale
+    frames are dropped. read() blocks until a frame newer than the last one
+    returned is available. Not for video files, where every frame matters.
+    """
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        if self._is_file:
+            raise ValueError("ThreadedCamera is for live cameras; use Camera for video files")
+        self._cond = threading.Condition()
+        self._latest: Optional[Tuple[np.ndarray, int]] = None
+        self._seq = 0                 # increments on every captured frame
+        self._returned_seq = 0
+        self.dropped = 0              # frames captured but never handed out
+        self._running = True
+        self._ended = False
+        self._thread = threading.Thread(target=self._loop, name="camera", daemon=True)
+        self._thread.start()
+
+    def _loop(self) -> None:
+        while self._running:
+            item = Camera.read(self)
+            with self._cond:
+                if item is None:
+                    self._ended = True
+                    self._cond.notify_all()
+                    return
+                if self._latest is not None and self._seq > self._returned_seq:
+                    self.dropped += 1
+                self._latest = item
+                self._seq += 1
+                self._cond.notify_all()
+
+    def read(self, timeout: float = 2.0) -> Optional[Tuple[np.ndarray, int]]:
+        with self._cond:
+            ok = self._cond.wait_for(lambda: self._seq > self._returned_seq or self._ended, timeout)
+            if not ok or (self._seq == self._returned_seq and self._ended):
+                return None
+            self._returned_seq = self._seq
+            return self._latest
+
+    def release(self) -> None:
+        self._running = False
+        self._thread.join(timeout=1.0)
+        super().release()
+
+
+def open_camera(
+    index: int,
+    width: int = 1280,
+    height: int = 720,
+    mirror: bool = True,
+    video_path: Optional[str] = None,
+    threaded: bool = True,
+) -> Camera:
+    """Threaded for live cameras (when asked), plain for video files."""
+    if threaded and video_path is None:
+        return ThreadedCamera(index, width, height, mirror)
+    return Camera(index, width, height, mirror, video_path)
