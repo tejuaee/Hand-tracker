@@ -14,6 +14,44 @@ class CameraError(RuntimeError):
     pass
 
 
+BLACK_FRAME_MEAN = 3.0   # mean pixel value below this counts as a black frame
+
+
+def _open(index: int) -> cv2.VideoCapture:
+    if sys.platform == "darwin":
+        return cv2.VideoCapture(index, cv2.CAP_AVFOUNDATION)
+    return cv2.VideoCapture(index)
+
+
+def probe_camera(index: int, warmup_s: float = 2.0) -> bool:
+    """True if the camera opens and shows a non-black picture within warmup_s.
+
+    Some devices open fine but only ever deliver black frames, e.g. an iPhone
+    Continuity Camera that isn't streaming. Cameras also start dark while
+    exposure settles, hence the warm-up.
+    """
+    cap = _open(index)
+    try:
+        if not cap.isOpened():
+            return False
+        deadline = time.monotonic() + warmup_s
+        while time.monotonic() < deadline:
+            ok, frame = cap.read()
+            if ok and frame is not None and frame.mean() > BLACK_FRAME_MEAN * 3:
+                return True
+        return False
+    finally:
+        cap.release()
+
+
+def find_camera(max_index: int = 4, warmup_s: float = 2.0) -> Optional[int]:
+    """First camera index that shows a real picture, or None."""
+    for index in range(max_index):
+        if probe_camera(index, warmup_s):
+            return index
+    return None
+
+
 class Camera:
     """Yields (frame, timestamp_ms) pairs.
 
@@ -29,13 +67,10 @@ class Camera:
         video_path: Optional[str] = None,
     ) -> None:
         self.mirror = mirror
+        self.index = index
         self._is_file = video_path is not None
-        if self._is_file:
-            self._cap = cv2.VideoCapture(video_path)
-        elif sys.platform == "darwin":
-            self._cap = cv2.VideoCapture(index, cv2.CAP_AVFOUNDATION)
-        else:
-            self._cap = cv2.VideoCapture(index)
+        self._cap = cv2.VideoCapture(video_path) if self._is_file else _open(index)
+        self.black_frames = 0           # consecutive black frames, to warn about a dead camera
 
         if not self._cap.isOpened():
             if self._is_file:
@@ -72,6 +107,8 @@ class Camera:
         ok, frame = self._cap.read()
         if not ok or frame is None:
             return None
+        # Sample every 4th pixel: plenty to spot a black frame, and cheap.
+        self.black_frames = self.black_frames + 1 if frame[::4, ::4].mean() < BLACK_FRAME_MEAN else 0
         if self.mirror:
             frame = cv2.flip(frame, 1)
 
