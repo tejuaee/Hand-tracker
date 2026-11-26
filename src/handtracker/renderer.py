@@ -112,6 +112,10 @@ class Renderer:
         _text(frame, cmd, (10, y), 0.55, RED if status.commands_armed else WHITE)
         y += 30
 
+        if status.warning:
+            _text(frame, status.warning, (10, y), 0.7, RED, 2)
+            y += 30
+
         if status.event:
             _text(frame, status.event, (10, y), 1.0, GREEN, 2)
             y += 34
@@ -120,7 +124,7 @@ class Renderer:
             _text(frame, status.rec_line, (10, y), 0.6, RED if status.recording else WHITE)
 
         h = frame.shape[0]
-        _text(frame, "Q quit  L labels  B box  F features  S smooth  M mirror  C commands", (10, h - 30), 0.45)
+        _text(frame, "Q quit  L labels  B box  F features  S smooth  M mirror  C commands  N camera", (10, h - 30), 0.45)
         _text(frame, "R record  V static/sequence  0-9 pick label", (10, h - 12), 0.45)
 
 
@@ -137,6 +141,7 @@ class HudStatus:
     event: Optional[str] = None
     recording: bool = False
     rec_line: Optional[str] = None
+    warning: Optional[str] = None
 
 
 def _text(frame: np.ndarray, text: str, org: Tuple[int, int], scale: float,
