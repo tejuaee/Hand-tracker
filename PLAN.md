@@ -199,12 +199,19 @@ class Hand:
 | M1 | Webcam window opens, mirrored, with FPS counter | 1, 2 | built |
 | M2 | Coloured 21-point rig drawn on both hands with Left/Right labels | 3, 4 | built |
 | M3 | Smooth, stable rig, plus normalized `Hand` objects and features | 5, 6 | built |
-| M4 | Recorder working; first labelled dataset | 8 | |
-| M5 | Rule-based gestures fire on-screen events | 7 | |
-| M6 | Trained classifier and gestures driving real OS commands | 7, 9 | |
+| M4 | Recorder working; first labelled dataset | 8 | recorder built; dataset needs recording |
+| M5 | Rule-based gestures fire on-screen events | 7 | built |
+| M6 | Trained classifier and gestures driving real OS commands | 7, 9 | built; untested live |
 
 Notes from building M1–M3:
 - Runs on the system Python 3.9 (MediaPipe 1.2.3 still ships wheels for it), so 3.11 isn't required.
 - Not built yet: the threaded camera reader and the 3D side view (both optional).
 - Finger thresholds were tuned on one real hand photo: a relaxed open hand bends 45–73° in total, so "extended" is < 90° and "curled" is > 160°. Re-tune with recorded data in M4.
-- Speed: about 47 ms per frame for detection on CPU (~21 FPS), below the 30 FPS target. Next things to try: LIVE_STREAM mode, `--max-hands 1`, a lower resolution.
+- Speed: about 47 ms per frame for detection on CPU (~21 FPS), below the 30 FPS target. (Fixed in M6, see below.)
+
+Notes from building M4–M6:
+- Speed fix: the slowness came from `max_hands=2` with one hand in view, which makes MediaPipe re-run palm detection every frame. Resolution made no difference. The detector now tracks with a 1-hand model and scans for a second hand every 10 frames: about 12 ms per frame with one hand in view. Two hands in view still cost about 40 ms (not measured on a real two-hand image yet).
+- Recorder: `R` toggles recording rather than "hold R", because OpenCV can't detect a key being held down.
+- Commands start disarmed; `C` arms them. Bindings live in `gestures.yaml`.
+- Not built: circle and pinch-drag gestures, a WebSocket event feed, and a classifier for recorded sequences (swipes are rule-based; sequences are recorded for later).
+- Not yet verified on a live webcam: the full app loop, pynput key sending (needs Accessibility permission), and the trained model on real recorded data. Tests cover these pieces with synthetic hands and a fake key sender, plus one real photo run end to end.
