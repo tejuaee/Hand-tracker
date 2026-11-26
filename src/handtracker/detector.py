@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 import cv2
 import mediapipe as mp
@@ -25,6 +25,15 @@ class DetectedHand:
 
 
 class HandDetector:
+    """Wraps one or two HandLandmarkers.
+
+    MediaPipe re-runs its (slow) palm detector every frame until it has found
+    `num_hands` hands. With max_hands=2 and one hand in view that roughly
+    doubles the cost. So when max_hands > 1 we track with a 1-hand landmarker
+    and run the multi-hand one every `scan_interval` frames; once it sees more
+    than one hand we use it every frame until a hand leaves.
+    """
+
     def __init__(
         self,
         model_path: Path,
@@ -33,29 +42,50 @@ class HandDetector:
         min_presence_confidence: float = 0.5,
         min_tracking_confidence: float = 0.5,
         mirrored_input: bool = True,
+        scan_interval: int = 10,
     ) -> None:
         model_path = Path(model_path)
         if not model_path.exists():
             raise FileNotFoundError(
                 f"Model not found at {model_path}. Run scripts/download_model.sh first."
             )
-        options = vision.HandLandmarkerOptions(
-            base_options=BaseOptions(model_asset_path=str(model_path)),
-            running_mode=vision.RunningMode.VIDEO,
-            num_hands=max_hands,
-            min_hand_detection_confidence=min_detection_confidence,
-            min_hand_presence_confidence=min_presence_confidence,
-            min_tracking_confidence=min_tracking_confidence,
-        )
-        self._landmarker = vision.HandLandmarker.create_from_options(options)
+
+        def make(num_hands: int) -> vision.HandLandmarker:
+            options = vision.HandLandmarkerOptions(
+                base_options=BaseOptions(model_asset_path=str(model_path)),
+                running_mode=vision.RunningMode.VIDEO,
+                num_hands=num_hands,
+                min_hand_detection_confidence=min_detection_confidence,
+                min_hand_presence_confidence=min_presence_confidence,
+                min_tracking_confidence=min_tracking_confidence,
+            )
+            return vision.HandLandmarker.create_from_options(options)
+
+        self._single = make(1)
+        self._multi: Optional[vision.HandLandmarker] = make(max_hands) if max_hands > 1 else None
+        self._scan_interval = max(1, scan_interval)
+        self._frame = 0
+        self._multi_active = False
         # MediaPipe labels handedness assuming a mirrored (selfie) image. If the
         # frame isn't mirrored, its labels come out swapped.
         self.mirrored_input = mirrored_input
 
+    @property
+    def mode(self) -> str:
+        return "multi" if self._multi_active else "single"
+
     def detect(self, frame_bgr: np.ndarray, timestamp_ms: int) -> List[DetectedHand]:
         rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
-        result = self._landmarker.detect_for_video(image, timestamp_ms)
+
+        if self._multi is None:
+            result = self._single.detect_for_video(image, timestamp_ms)
+        elif self._multi_active or self._frame % self._scan_interval == 0:
+            result = self._multi.detect_for_video(image, timestamp_ms)
+            self._multi_active = len(result.hand_landmarks) > 1
+        else:
+            result = self._single.detect_for_video(image, timestamp_ms)
+        self._frame += 1
 
         hands: List[DetectedHand] = []
         for lms, world, handed in zip(
@@ -75,7 +105,9 @@ class HandDetector:
         return hands
 
     def close(self) -> None:
-        self._landmarker.close()
+        self._single.close()
+        if self._multi is not None:
+            self._multi.close()
 
     def __enter__(self) -> "HandDetector":
         return self
