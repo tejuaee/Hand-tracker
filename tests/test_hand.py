@@ -68,3 +68,11 @@ def test_tracker_smoothing_reduces_jitter():
         hand, = tr.update([_det(0.5 + rng.normal(scale=0.005))], i * 33, True)
         xs.append(hand.image_pts[0, 0])
     assert np.std(xs[20:]) < 0.005 * 0.6
+
+
+def test_crossing_hands_keep_ids():
+    # Wrists pass each other: by distance alone the IDs would swap.
+    tr = HandTracker(Config())
+    r, l = tr.update([_det(0.48, "Right"), _det(0.52, "Left")], 0, True)
+    r2, l2 = tr.update([_det(0.53, "Right"), _det(0.47, "Left")], 33, True)
+    assert (r2.id, l2.id) == (r.id, l.id)
