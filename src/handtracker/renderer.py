@@ -16,6 +16,8 @@ from .hand import Hand
 FONT = cv2.FONT_HERSHEY_SIMPLEX
 WHITE = (255, 255, 255)
 BLACK = (0, 0, 0)
+RED = (60, 60, 255)
+GREEN = (90, 230, 90)
 
 _STATE_GLYPH = {EXTENDED: "+", CURLED: "-"}
 
@@ -40,7 +42,8 @@ class Renderer:
 
     # ---- per hand -------------------------------------------------------
 
-    def draw_hand(self, frame: np.ndarray, hand: Hand, feats: Optional[HandFeatures] = None) -> None:
+    def draw_hand(self, frame: np.ndarray, hand: Hand, feats: Optional[HandFeatures] = None,
+                  pose: Optional[str] = None) -> None:
         h, w = frame.shape[:2]
         px = np.column_stack([hand.image_pts[:, 0] * w, hand.image_pts[:, 1] * h])
         pts = px.round().astype(int)
@@ -75,6 +78,8 @@ class Renderer:
             cv2.rectangle(frame, (x0 - 10, y0 - 10), (x1 + 10, y1 + 10), WHITE, 1, cv2.LINE_AA)
 
         lines = [f"#{hand.id} {hand.handedness} {hand.score:.2f}"]
+        if pose:
+            lines.append(f"[{pose}]")
         if feats is not None and self.flags.show_features:
             fingers = " ".join(
                 f"{n[0].upper()}{_STATE_GLYPH.get(s, '~')}" for n, s in feats.finger_states.items()
@@ -92,30 +97,53 @@ class Renderer:
 
     # ---- HUD ------------------------------------------------------------
 
-    def draw_hud(
-        self,
-        frame: np.ndarray,
-        fps: float,
-        hands: List[Hand],
-        smoothing: bool,
-        mirror: bool,
-        gesture: Optional[str] = None,
-    ) -> None:
+    def draw_hud(self, frame: np.ndarray, status: "HudStatus") -> None:
         rows = [
-            f"FPS {fps:5.1f}",
-            f"hands {len(hands)}",
-            f"gesture {gesture or '-'}",
-            f"smooth {'on' if smoothing else 'off'}  mirror {'on' if mirror else 'off'}",
+            f"FPS {status.fps:5.1f}   detect {status.detect_ms:4.1f} ms ({status.detector_mode})",
+            f"hands {status.hands}   classifier {status.classifier}",
+            f"smooth {'on' if status.smoothing else 'off'}  mirror {'on' if status.mirror else 'off'}",
         ]
         y = 24
         for row in rows:
-            _text(frame, row, (10, y), 0.6)
+            _text(frame, row, (10, y), 0.55)
             y += 22
+
+        cmd = "commands ARMED" if status.commands_armed else "commands off"
+        _text(frame, cmd, (10, y), 0.55, RED if status.commands_armed else WHITE)
+        y += 30
+
+        if status.event:
+            _text(frame, status.event, (10, y), 1.0, GREEN, 2)
+            y += 34
+
+        if status.rec_line:
+            _text(frame, status.rec_line, (10, y), 0.6, RED if status.recording else WHITE)
+
         h = frame.shape[0]
-        _text(frame, "Q quit  L labels  B box  F features  S smooth  M mirror", (10, h - 12), 0.45)
+        _text(frame, "Q quit  L labels  B box  F features  S smooth  M mirror  C commands", (10, h - 30), 0.45)
+        _text(frame, "R record  V static/sequence  0-9 pick label", (10, h - 12), 0.45)
 
 
-def _text(frame: np.ndarray, text: str, org: Tuple[int, int], scale: float) -> None:
-    org = (int(org[0]), int(org[1]))
-    cv2.putText(frame, text, org, FONT, scale, BLACK, 2, cv2.LINE_AA)
-    cv2.putText(frame, text, org, FONT, scale, WHITE, 1, cv2.LINE_AA)
+@dataclass
+class HudStatus:
+    fps: float = 0.0
+    detect_ms: float = 0.0
+    detector_mode: str = "single"
+    hands: int = 0
+    classifier: str = "rules"
+    smoothing: bool = True
+    mirror: bool = True
+    commands_armed: bool = False
+    event: Optional[str] = None
+    recording: bool = False
+    rec_line: Optional[str] = None
+
+
+def _text(frame: np.ndarray, text: str, org: Tuple[int, int], scale: float,
+          color: Tuple[int, int, int] = WHITE, thickness: int = 1) -> None:
+    x, y = int(org[0]), int(org[1])
+    # Outline with same-weight offset copies: in OpenCV 5 a thicker stroke also makes
+    # glyphs wider, so a thick black pass doesn't line up with the coloured text.
+    for dx, dy in ((-1, -1), (1, -1), (-1, 1), (1, 1), (0, 2), (2, 0), (0, -2), (-2, 0)):
+        cv2.putText(frame, text, (x + dx, y + dy), FONT, scale, BLACK, thickness, cv2.LINE_AA)
+    cv2.putText(frame, text, (x, y), FONT, scale, color, thickness, cv2.LINE_AA)
