@@ -3,13 +3,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List
 
-POSE, POSE_HOLD, SWIPE = "pose", "pose_hold", "swipe"
+POSE, POSE_HOLD, SWIPE, PINCH = "pose", "pose_hold", "swipe", "pinch"
 
 
 @dataclass(frozen=True)
 class GestureEvent:
-    name: str                  # e.g. "fist", "fist_hold", "swipe_left"
-    kind: str                  # pose | pose_hold | swipe
+    name: str                  # e.g. "fist", "fist_hold", "swipe_left", "pinch_down"
+    kind: str                  # pose | pose_hold | swipe | pinch
     hand_id: int
     handedness: str
     timestamp_ms: int
