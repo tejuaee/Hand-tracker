@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Dict, List, Optional
 
 from ..config import Config
@@ -7,7 +8,8 @@ from ..features import HandFeatures
 from ..hand import Hand
 from .base import PoseClassifier
 from .debounce import PoseDebouncer
-from .events import POSE, POSE_HOLD, SWIPE, EventBus, GestureEvent
+from .events import PINCH, POSE, POSE_HOLD, SWIPE, EventBus, GestureEvent
+from .pinch import PinchState, PinchTracker
 from .rules import RuleClassifier
 from .swipe import SwipeDetector
 
@@ -32,6 +34,8 @@ class _HandState:
         self.debouncer = PoseDebouncer(cfg.pose_hold_ms, cfg.pose_long_hold_ms, cfg.pose_refire_cooldown_ms)
         self.swipe = SwipeDetector(cfg.swipe_window_ms, cfg.swipe_min_distance,
                                    cfg.swipe_axis_ratio, cfg.swipe_cooldown_ms)
+        self.pinch = PinchTracker(cfg.pinch_press, cfg.pinch_release, cfg.pinch_release_ms)
+        self.hand: Optional[Hand] = None
         self.raw: Optional[str] = None
         self.confidence = 0.0
         self.last_seen_ms = 0
@@ -50,11 +54,17 @@ class GestureEngine:
         st = self._states.get(hand_id)
         return st.debouncer.active if st else None
 
+    def pinch(self, hand_id: int) -> Optional[PinchState]:
+        """The hand's pinch state (down, point, distance), for drags and cursors."""
+        st = self._states.get(hand_id)
+        return st.pinch.state if st else None
+
     def update(self, hands: List[Hand], feats: Dict[int, HandFeatures], timestamp_ms: int) -> List[GestureEvent]:
         events: List[GestureEvent] = []
         for hand in hands:
             st = self._states.setdefault(hand.id, _HandState(self.cfg))
             st.last_seen_ms = timestamp_ms
+            st.hand = hand
             pred = self.classifier.classify(hand, feats[hand.id])
             st.raw, st.confidence = (pred if pred else (None, 0.0))
 
@@ -64,19 +74,36 @@ class GestureEngine:
                 elif kind == "hold":
                     events.append(self._event(f"{label}_hold", POSE_HOLD, hand, st.confidence))
 
+            f = feats.get(hand.id)
+            if f is not None:
+                edge = st.pinch.update(hand, f.pinch["index"])
+                if edge:
+                    events.append(self._pinch_event(edge, hand, st.pinch.state))
+
             swipe = st.swipe.update(hand)
             if swipe:
                 events.append(self._event(swipe[0], SWIPE, hand, 1.0, {"speed": swipe[1]}))
 
         # Keep state through brief dropouts (same grace period as the tracker), so a
         # one-frame miss doesn't reset debouncing and re-fire the pose.
+        # A lost hand always releases its pinch, so a drag can't stay stuck down.
         for hid in [hid for hid, st in self._states.items()
                     if timestamp_ms - st.last_seen_ms > self.cfg.track_max_missing_ms]:
-            del self._states[hid]
+            st = self._states.pop(hid)
+            if st.pinch.force_release() and st.hand is not None:
+                events.append(self._pinch_event("up", st.hand, st.pinch.state, timestamp_ms, lost=True))
 
         for ev in events:
             self.bus.publish(ev)
         return events
+
+    @classmethod
+    def _pinch_event(cls, edge, hand, state, t=None, lost=False) -> GestureEvent:
+        data = {"point": state.point, "distance": state.distance}
+        if lost:
+            data["lost"] = True
+        ev = cls._event(f"pinch_{edge}", PINCH, hand, 1.0, data)
+        return replace(ev, timestamp_ms=t) if t is not None else ev
 
     @staticmethod
     def _event(name, kind, hand, conf, data=None) -> GestureEvent:
