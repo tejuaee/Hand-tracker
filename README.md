@@ -46,6 +46,11 @@ The feature panel shows the hand's current pose in brackets, and each finger as 
 
 Built-in poses (rule-based): `open_palm`, `fist`, `point`, `peace`, `thumbs_up`, `pinch`, `ok`.
 Holding a pose for about 0.8 s also fires `<pose>_hold`. Swipes: `swipe_left`, `swipe_right`, `swipe_up`, `swipe_down`.
+Pinch press and release: `pinch_down`, `pinch_up`. These use hysteresis (press below `pinch_press`, release above `pinch_release`) so they don't flicker, which makes them usable for clicks and drags. `engine.pinch(hand_id)` gives the live state (down, point, distance), and a lost hand always sends `pinch_up`.
+
+## Building on this
+
+Other projects use this as a library instead of copying it: in their venv, run `pip install -e ../Hand-tracker`, then use `handtracker.pipeline.Pipeline`. Fixes here apply to all of them. Example: [../Hand-mouse](../Hand-mouse).
 
 Bindings live in [gestures.yaml](gestures.yaml): keys, clicks, scrolls, shell commands or log-only. Commands start **disarmed**: matching events print in the terminal (`[commands] swipe_right -> key right (disarmed)`) until you press `C`.
 
