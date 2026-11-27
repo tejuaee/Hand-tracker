@@ -81,7 +81,12 @@ class Config:
     classifier: str = "auto"              # "rules" | "ml" | "auto" (ml if a trained model exists)
     classifier_path: Path = PROJECT_ROOT / "models" / "gesture_classifier.joblib"
     ml_min_confidence: float = 0.7
-    pinch_max: float = 0.35               # thumb-index tip distance / palm size
+    pinch_max: float = 0.35               # thumb-index tip distance / palm size (pinch / ok poses)
+    # pinch_down / pinch_up events (clicks, drags): press below, release above, with a gap
+    # between them so fingertips hovering near one threshold can't flicker.
+    pinch_press: float = 0.30
+    pinch_release: float = 0.40
+    pinch_release_ms: int = 60            # must stay open this long before release counts
     pose_hold_ms: int = 150               # a pose must hold this long before it fires
     pose_long_hold_ms: int = 800          # then "<pose>_hold" fires once
     pose_refire_cooldown_ms: int = 400    # ignore the same pose flickering back on
