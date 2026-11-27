@@ -9,6 +9,7 @@
 #   poses:   open_palm fist point peace thumbs_up pinch ok
 #   holds:   <pose>_hold   (fires once after holding ~0.8 s)
 #   swipes:  swipe_left swipe_right swipe_up swipe_down   (screen directions)
+#   pinch:   pinch_down pinch_up   (thumb + index press / release, with hysteresis)
 #
 # Actions:
 #   key:    { action: key, keys: [cmd, shift, "4"] }   pynput key names or single characters
