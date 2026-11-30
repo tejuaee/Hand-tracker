@@ -2,9 +2,8 @@ from collections import deque
 
 import numpy as np
 
-from handtracker.gestures.swipe import SwipeDetector
-
 from conftest import hand_obj
+from handtracker.gestures.swipe import SwipeDetector
 
 
 def track(path, step=33):
@@ -13,7 +12,8 @@ def track(path, step=33):
     hist = deque(maxlen=30)
     out = []
     for i, (x, y) in enumerate(path):
-        img = np.zeros((21, 3)); img[:, 0], img[:, 1] = x, y
+        img = np.zeros((21, 3))
+        img[:, 0], img[:, 1] = x, y
         h = hand_obj(np.zeros((21, 3)), image=img, ts=i * step, history=hist)
         hist.append(h)
         r = det.update(h)

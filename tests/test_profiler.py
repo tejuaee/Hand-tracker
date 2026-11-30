@@ -11,7 +11,9 @@ def test_stages_recorded_in_order():
         p.add("b", 2.0)
     recent = p.recent()
     assert list(recent) == ["a", "b"]
-    assert recent["a"] >= 1.0 and recent["b"] == 2.0
+    assert recent["a"] >= 1.0
+    assert recent["b"] == 2.0
     s = p.summary(skip=2)
-    assert s["b"]["n"] == 10 and s["b"]["p90"] == 2.0
+    assert s["b"]["n"] == 10
+    assert s["b"]["p90"] == 2.0
     assert "stage" in p.report()

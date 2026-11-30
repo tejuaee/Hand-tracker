@@ -12,8 +12,8 @@ from __future__ import annotations
 import argparse
 import sys
 import time
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Optional, Sequence
 
 import cv2
 
@@ -22,7 +22,7 @@ from .camera import Camera, CameraError, find_camera
 COUNTDOWN_S = 3
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Record a test clip from the webcam.")
     p.add_argument("out", type=Path)
     p.add_argument("--seconds", type=float, default=8.0)
@@ -61,9 +61,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 writer.write(frame)
                 written += 1
             preview = cv2.flip(frame, 1)
-            label = f"REC {t - COUNTDOWN_S:4.1f}s / {a.seconds:.0f}s" if recording else f"starting in {COUNTDOWN_S - int(t)}"
-            cv2.putText(preview, label, (20, 50), cv2.FONT_HERSHEY_SIMPLEX, 1.2,
-                        (60, 60, 255) if recording else (255, 255, 255), 2, cv2.LINE_AA)
+            label = (
+                f"REC {t - COUNTDOWN_S:4.1f}s / {a.seconds:.0f}s"
+                if recording
+                else f"starting in {COUNTDOWN_S - int(t)}"
+            )
+            cv2.putText(
+                preview,
+                label,
+                (20, 50),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                1.2,
+                (60, 60, 255) if recording else (255, 255, 255),
+                2,
+                cv2.LINE_AA,
+            )
             cv2.imshow(win, preview)
             if (cv2.waitKey(1) & 0xFF) in (ord("q"), 27) or t >= COUNTDOWN_S + a.seconds:
                 break

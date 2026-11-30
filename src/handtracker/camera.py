@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 import threading
 import time
-from typing import Any, Optional, Tuple
+from typing import Any
 
 import cv2
 import numpy as np
@@ -15,8 +15,8 @@ class CameraError(RuntimeError):
     pass
 
 
-BLACK_FRAME_MEAN = 3.0   # mean pixel value below this counts as a black frame
-LOW_LIGHT_MEAN = 45.0    # below this, tracking gets unreliable
+BLACK_FRAME_MEAN = 3.0  # mean pixel value below this counts as a black frame
+LOW_LIGHT_MEAN = 45.0  # below this, tracking gets unreliable
 
 
 def _open(index: int) -> cv2.VideoCapture:
@@ -46,7 +46,7 @@ def probe_camera(index: int, warmup_s: float = 2.0) -> bool:
         cap.release()
 
 
-def find_camera(max_index: int = 4, warmup_s: float = 2.0) -> Optional[int]:
+def find_camera(max_index: int = 4, warmup_s: float = 2.0) -> int | None:
     """First camera index that shows a real picture, or None."""
     for index in range(max_index):
         if probe_camera(index, warmup_s):
@@ -67,7 +67,7 @@ class Camera:
         width: int = 1280,
         height: int = 720,
         mirror: bool = True,
-        video_path: Optional[str] = None,
+        video_path: str | None = None,
         capture: Any = None,
     ) -> None:
         self.mirror = mirror
@@ -77,8 +77,8 @@ class Camera:
             self._cap = capture
         else:
             self._cap = cv2.VideoCapture(video_path) if self._is_file else _open(index)
-        self.black_frames = 0           # consecutive black frames, to warn about a dead camera
-        self.brightness = 0.0           # smoothed mean pixel value, to warn about low light
+        self.black_frames = 0  # consecutive black frames, to warn about a dead camera
+        self.brightness = 0.0  # smoothed mean pixel value, to warn about low light
 
         if not self._cap.isOpened():
             if self._is_file:
@@ -112,13 +112,13 @@ class Camera:
         return self.black_frames == 0 and 0 < self.brightness < LOW_LIGHT_MEAN
 
     @property
-    def resolution(self) -> Tuple[int, int]:
+    def resolution(self) -> tuple[int, int]:
         return (
             int(self._cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
             int(self._cap.get(cv2.CAP_PROP_FRAME_HEIGHT)),
         )
 
-    def read(self) -> Optional[Tuple[np.ndarray, int]]:
+    def read(self) -> tuple[np.ndarray, int] | None:
         """Returns (BGR frame, timestamp_ms), or None at end of stream or on failure."""
         ok, frame = self._cap.read()
         if not ok or frame is None:
@@ -145,7 +145,7 @@ class Camera:
     def release(self) -> None:
         self._cap.release()
 
-    def __enter__(self) -> "Camera":
+    def __enter__(self) -> Camera:
         return self
 
     def __exit__(self, *exc) -> None:
@@ -167,10 +167,10 @@ class ThreadedCamera(Camera):
         if self._is_file:
             raise ValueError("ThreadedCamera is for live cameras; use Camera for video files")
         self._cond = threading.Condition()
-        self._latest: Optional[Tuple[np.ndarray, int]] = None
-        self._seq = 0                 # increments on every captured frame
+        self._latest: tuple[np.ndarray, int] | None = None
+        self._seq = 0  # increments on every captured frame
         self._returned_seq = 0
-        self.dropped = 0              # frames captured but never handed out
+        self.dropped = 0  # frames captured but never handed out
         self._running = True
         self._ended = False
         self._thread = threading.Thread(target=self._loop, name="camera", daemon=True)
@@ -190,7 +190,7 @@ class ThreadedCamera(Camera):
                 self._seq += 1
                 self._cond.notify_all()
 
-    def read(self, timeout: float = 2.0) -> Optional[Tuple[np.ndarray, int]]:
+    def read(self, timeout: float = 2.0) -> tuple[np.ndarray, int] | None:
         with self._cond:
             ok = self._cond.wait_for(lambda: self._seq > self._returned_seq or self._ended, timeout)
             if not ok or (self._seq == self._returned_seq and self._ended):
@@ -209,7 +209,7 @@ def open_camera(
     width: int = 1280,
     height: int = 720,
     mirror: bool = True,
-    video_path: Optional[str] = None,
+    video_path: str | None = None,
     threaded: bool = True,
 ) -> Camera:
     """Threaded for live cameras (when asked), plain for video files."""

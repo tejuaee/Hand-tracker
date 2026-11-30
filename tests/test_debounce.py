@@ -10,7 +10,7 @@ def run(seq, step=33, **kw):
 
 
 def test_needs_hold_time():
-    ev = run(["fist"] * 3, hold_ms=150)            # only 66 ms
+    ev = run(["fist"] * 3, hold_ms=150)  # only 66 ms
     assert ev == []
     ev = run(["fist"] * 6, hold_ms=150)
     assert [(k, l) for _, k, l in ev] == [("start", "fist")]

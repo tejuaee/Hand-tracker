@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-from typing import Optional, Tuple
-
 from ..features import HandFeatures
 from ..hand import Hand
 
-Prediction = Optional[Tuple[str, float]]   # (label, confidence), or None for "no pose"
+Prediction = tuple[str, float] | None  # (label, confidence), or None for "no pose"
 
 
 class PoseClassifier:

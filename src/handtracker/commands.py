@@ -10,8 +10,9 @@ from __future__ import annotations
 import logging
 import shlex
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
 from .gestures.events import GestureEvent
 
@@ -24,7 +25,7 @@ class BindingError(ValueError):
     pass
 
 
-def load_bindings(path: Path) -> Dict[str, Dict[str, Any]]:
+def load_bindings(path: Path) -> dict[str, dict[str, Any]]:
     import yaml
 
     path = Path(path)
@@ -67,7 +68,7 @@ class PynputExecutor:
         except AttributeError:
             raise BindingError(f"unknown key '{name}'") from None
 
-    def key(self, keys: List[str]) -> None:
+    def key(self, keys: list[str]) -> None:
         resolved = [self._key(k) for k in keys]
         for k in resolved:
             self._kb.press(k)
@@ -87,9 +88,9 @@ class PynputExecutor:
 class CommandDispatcher:
     def __init__(
         self,
-        bindings: Dict[str, Dict[str, Any]],
+        bindings: dict[str, dict[str, Any]],
         armed: bool = False,
-        executor: Optional[Any] = None,
+        executor: Any | None = None,
         log: Callable[[str], None] = logger.info,
     ) -> None:
         for name, b in bindings.items():
@@ -98,10 +99,10 @@ class CommandDispatcher:
         self.armed = armed
         self._executor = executor
         self._log = log
-        self._last_fired: Dict[str, int] = {}
+        self._last_fired: dict[str, int] = {}
 
     @classmethod
-    def from_file(cls, path: Path, armed: bool = False) -> "CommandDispatcher":
+    def from_file(cls, path: Path, armed: bool = False) -> CommandDispatcher:
         return cls(load_bindings(path), armed=armed)
 
     def _get_executor(self):
@@ -109,7 +110,7 @@ class CommandDispatcher:
             self._executor = PynputExecutor()
         return self._executor
 
-    def handle(self, event: GestureEvent) -> Optional[str]:
+    def handle(self, event: GestureEvent) -> str | None:
         """Event bus listener. Returns a description of what ran (or would run)."""
         b = self.bindings.get(event.name)
         if b is None:
@@ -141,7 +142,7 @@ class CommandDispatcher:
         return desc
 
 
-def describe(b: Dict[str, Any]) -> str:
+def describe(b: dict[str, Any]) -> str:
     a = b["action"]
     if a == "key":
         return "key " + "+".join(b["keys"])

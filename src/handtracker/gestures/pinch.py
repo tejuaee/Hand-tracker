@@ -11,7 +11,6 @@ Distances are thumb-tip to index-tip in palm sizes (features.pinch["index"]).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional, Tuple
 
 from .. import skeleton as sk
 from ..hand import Hand
@@ -20,8 +19,8 @@ from ..hand import Hand
 @dataclass
 class PinchState:
     down: bool = False
-    since_ms: int = 0                          # when the current press started
-    point: Tuple[float, float] = (0.0, 0.0)    # thumb-index midpoint, image coords 0..1
+    since_ms: int = 0  # when the current press started
+    point: tuple[float, float] = (0.0, 0.0)  # thumb-index midpoint, image coords 0..1
     distance: float = float("inf")
 
 
@@ -33,9 +32,9 @@ class PinchTracker:
         self.release = release
         self.release_ms = release_ms
         self.state = PinchState()
-        self._open_since: Optional[int] = None
+        self._open_since: int | None = None
 
-    def update(self, hand: Hand, distance: float) -> Optional[str]:
+    def update(self, hand: Hand, distance: float) -> str | None:
         """Returns "down", "up" or None for this frame."""
         t = hand.timestamp_ms
         s = self.state
@@ -65,6 +64,6 @@ class PinchTracker:
         return was
 
 
-def pinch_point(hand: Hand) -> Tuple[float, float]:
+def pinch_point(hand: Hand) -> tuple[float, float]:
     mid = (hand.image_pts[sk.THUMB_TIP, :2] + hand.image_pts[sk.INDEX_TIP, :2]) / 2.0
     return (float(mid[0]), float(mid[1]))

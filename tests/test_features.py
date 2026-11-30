@@ -1,17 +1,23 @@
 import numpy as np
 import pytest
 
+from conftest import random_rotation
 from handtracker import features as ft
 from handtracker import skeleton as sk
 from handtracker.config import Config
 from handtracker.hand import Hand
 
-from conftest import random_rotation
-
 
 def _hand(world, handedness="Right", mirrored=False):
-    return Hand(id=1, handedness=handedness, score=1.0, image_pts=np.zeros((21, 3)),
-                world_pts=world, timestamp_ms=0, mirrored=mirrored)
+    return Hand(
+        id=1,
+        handedness=handedness,
+        score=1.0,
+        image_pts=np.zeros((21, 3)),
+        world_pts=world,
+        timestamp_ms=0,
+        mirrored=mirrored,
+    )
 
 
 def test_straight_finger_has_zero_flexion(open_hand):

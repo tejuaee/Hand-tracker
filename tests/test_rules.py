@@ -1,11 +1,10 @@
 import numpy as np
 import pytest
 
+from conftest import hand_obj, pose, random_rotation
 from handtracker import features as ft
 from handtracker.config import Config
 from handtracker.gestures.rules import RuleClassifier
-
-from conftest import hand_obj, pose, random_rotation
 
 CFG = Config()
 ALL = ["open_palm", "fist", "point", "peace", "thumbs_up", "pinch", "ok"]
@@ -30,7 +29,7 @@ def test_poses_survive_rotation(name):
 
 
 def test_thumbs_down_is_not_thumbs_up():
-    flipped = pose("thumbs_up") @ np.diag([-1.0, -1.0, 1.0]).T   # 180 deg around the camera axis
+    flipped = pose("thumbs_up") @ np.diag([-1.0, -1.0, 1.0]).T  # 180 deg around the camera axis
     assert classify(flipped) != "thumbs_up"
 
 

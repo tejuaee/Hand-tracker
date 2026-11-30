@@ -97,6 +97,7 @@ select = [
     "PT",       # pytest style
 ]
 ignore = [
+    "SIM108",   # ternaries hurt readability when each branch carries a comment
     "E741",     # `l` as a loop variable is fine in short numeric code
     "RUF001", "RUF002", "RUF003",  # unicode in strings/comments (arrows, dashes) is intentional
 ]

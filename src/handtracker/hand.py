@@ -9,7 +9,6 @@ from __future__ import annotations
 import itertools
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Deque, Dict, List, Optional
 
 import numpy as np
 
@@ -21,14 +20,14 @@ from .filters import OneEuroFilter
 
 @dataclass
 class Hand:
-    id: int                    # stable across frames while the hand stays in view
-    handedness: str            # "Left" | "Right": the person's real hand
+    id: int  # stable across frames while the hand stays in view
+    handedness: str  # "Left" | "Right": the person's real hand
     score: float
-    image_pts: np.ndarray      # (21, 3) smoothed, image-normalized
-    world_pts: np.ndarray      # (21, 3) smoothed, metres
+    image_pts: np.ndarray  # (21, 3) smoothed, image-normalized
+    world_pts: np.ndarray  # (21, 3) smoothed, metres
     timestamp_ms: int
-    mirrored: bool             # whether the source frame was mirrored
-    history: Deque["Hand"] = field(default_factory=deque, repr=False)
+    mirrored: bool  # whether the source frame was mirrored
+    history: deque[Hand] = field(default_factory=deque, repr=False)
 
     @property
     def geometrically_right(self) -> bool:
@@ -74,7 +73,7 @@ def normalize_landmarks(world_pts: np.ndarray, geometrically_right: bool = True)
         return pts
     x /= nx
     z = np.cross(x, y)
-    rotation = np.stack([x, y, z])   # rows are the new axes
+    rotation = np.stack([x, y, z])  # rows are the new axes
     return pts @ rotation.T
 
 
@@ -82,9 +81,9 @@ class _Track:
     def __init__(self, track_id: int, cfg: Config) -> None:
         self.id = track_id
         self.last_seen_ms = 0
-        self.last_wrist: Optional[np.ndarray] = None
-        self.handedness: Optional[str] = None
-        self.history: Deque[Hand] = deque(maxlen=cfg.history_length)
+        self.last_wrist: np.ndarray | None = None
+        self.handedness: str | None = None
+        self.history: deque[Hand] = deque(maxlen=cfg.history_length)
         self.image_filter = OneEuroFilter(cfg.filter_min_cutoff, cfg.filter_beta_image, cfg.filter_d_cutoff)
         self.world_filter = OneEuroFilter(cfg.filter_min_cutoff, cfg.filter_beta_world, cfg.filter_d_cutoff)
 
@@ -95,15 +94,15 @@ class HandTracker:
     def __init__(self, cfg: Config) -> None:
         self.cfg = cfg
         self.smoothing = cfg.smoothing
-        self._tracks: Dict[int, _Track] = {}
+        self._tracks: dict[int, _Track] = {}
         self._ids = itertools.count(1)
 
-    def update(self, detections: List[DetectedHand], timestamp_ms: int, mirrored: bool) -> List[Hand]:
+    def update(self, detections: list[DetectedHand], timestamp_ms: int, mirrored: bool) -> list[Hand]:
         assignments = self._match(detections)
         t = timestamp_ms / 1000.0
-        hands: List[Hand] = []
+        hands: list[Hand] = []
 
-        for det, track in zip(detections, assignments):
+        for det, track in zip(detections, assignments, strict=False):
             if track is None:
                 track = _Track(next(self._ids), self.cfg)
                 self._tracks[track.id] = track
@@ -135,8 +134,11 @@ class HandTracker:
             hands.append(hand)
 
         # Forget hands that have been out of view too long.
-        for tid in [tid for tid, tr in self._tracks.items()
-                    if timestamp_ms - tr.last_seen_ms > self.cfg.track_max_missing_ms]:
+        for tid in [
+            tid
+            for tid, tr in self._tracks.items()
+            if timestamp_ms - tr.last_seen_ms > self.cfg.track_max_missing_ms
+        ]:
             del self._tracks[tid]
 
         return hands
@@ -146,7 +148,7 @@ class HandTracker:
     # Kept small because MediaPipe's label occasionally flickers for a frame.
     HANDEDNESS_PENALTY = 0.08
 
-    def _match(self, detections: List[DetectedHand]) -> List[Optional[_Track]]:
+    def _match(self, detections: list[DetectedHand]) -> list[_Track | None]:
         """Greedy matching between detections and existing tracks: nearest wrist,
         preferring the same handedness."""
         pairs = []
@@ -161,7 +163,7 @@ class HandTracker:
                     pairs.append((cost, di, track))
         pairs.sort(key=lambda p: p[0])
 
-        result: List[Optional[_Track]] = [None] * len(detections)
+        result: list[_Track | None] = [None] * len(detections)
         used = set()
         for _, di, track in pairs:
             if result[di] is None and track.id not in used:

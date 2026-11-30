@@ -8,14 +8,20 @@ from handtracker.replay import ReplayResult, compare, replay
 FIXTURES = Path(__file__).parent / "fixtures"
 CLIPS = sorted(p for p in FIXTURES.glob("*.mp4") if p.with_suffix(".json").exists())
 
-EXPECTED = {"frames": 100, "hand_frames": 80,
-            "events": [{"t": 500, "name": "open_palm", "hand": "Right"},
-                       {"t": 2000, "name": "swipe_left", "hand": "Right"}]}
+EXPECTED = {
+    "frames": 100,
+    "hand_frames": 80,
+    "events": [
+        {"t": 500, "name": "open_palm", "hand": "Right"},
+        {"t": 2000, "name": "swipe_left", "hand": "Right"},
+    ],
+}
 
 
 def result(frames=100, hand_frames=80, events=None):
-    return ReplayResult("x.mp4", frames, hand_frames, events if events is not None else
-                        [dict(e) for e in EXPECTED["events"]])
+    return ReplayResult(
+        "x.mp4", frames, hand_frames, events if events is not None else [dict(e) for e in EXPECTED["events"]]
+    )
 
 
 def test_compare_pass_within_tolerance():

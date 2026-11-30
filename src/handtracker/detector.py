@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional
 
 import cv2
 import mediapipe as mp
@@ -18,9 +17,9 @@ from mediapipe.tasks.python import BaseOptions, vision
 
 @dataclass
 class DetectedHand:
-    image_pts: np.ndarray    # (21, 3): x, y in 0..1 of the frame; z relative depth (smaller = closer)
-    world_pts: np.ndarray    # (21, 3): metres, origin near the hand's centre
-    handedness: str          # "Left" or "Right": the person's real hand
+    image_pts: np.ndarray  # (21, 3): x, y in 0..1 of the frame; z relative depth (smaller = closer)
+    world_pts: np.ndarray  # (21, 3): metres, origin near the hand's centre
+    handedness: str  # "Left" or "Right": the person's real hand
     score: float
 
 
@@ -46,9 +45,7 @@ class HandDetector:
     ) -> None:
         model_path = Path(model_path)
         if not model_path.exists():
-            raise FileNotFoundError(
-                f"Model not found at {model_path}. Run scripts/download_model.sh first."
-            )
+            raise FileNotFoundError(f"Model not found at {model_path}. Run scripts/download_model.sh first.")
 
         def make(num_hands: int) -> vision.HandLandmarker:
             options = vision.HandLandmarkerOptions(
@@ -62,7 +59,7 @@ class HandDetector:
             return vision.HandLandmarker.create_from_options(options)
 
         self._single = make(1)
-        self._multi: Optional[vision.HandLandmarker] = make(max_hands) if max_hands > 1 else None
+        self._multi: vision.HandLandmarker | None = make(max_hands) if max_hands > 1 else None
         self._scan_interval = max(1, scan_interval)
         self._frame = 0
         self._multi_active = False
@@ -74,7 +71,7 @@ class HandDetector:
     def mode(self) -> str:
         return "multi" if self._multi_active else "single"
 
-    def detect(self, frame_bgr: np.ndarray, timestamp_ms: int) -> List[DetectedHand]:
+    def detect(self, frame_bgr: np.ndarray, timestamp_ms: int) -> list[DetectedHand]:
         rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
 
@@ -87,9 +84,9 @@ class HandDetector:
             result = self._single.detect_for_video(image, timestamp_ms)
         self._frame += 1
 
-        hands: List[DetectedHand] = []
+        hands: list[DetectedHand] = []
         for lms, world, handed in zip(
-            result.hand_landmarks, result.hand_world_landmarks, result.handedness
+            result.hand_landmarks, result.hand_world_landmarks, result.handedness, strict=False
         ):
             label = handed[0].category_name
             if not self.mirrored_input:
@@ -109,7 +106,7 @@ class HandDetector:
         if self._multi is not None:
             self._multi.close()
 
-    def __enter__(self) -> "HandDetector":
+    def __enter__(self) -> HandDetector:
         return self
 
     def __exit__(self, *exc) -> None:

@@ -1,4 +1,4 @@
-import threading
+import itertools
 import time
 
 import numpy as np
@@ -17,10 +17,17 @@ class FakeCapture:
         self.i = 0
         self.released = False
 
-    def isOpened(self): return True
-    def get(self, prop): return 0
-    def set(self, prop, value): return True
-    def release(self): self.released = True
+    def isOpened(self):
+        return True
+
+    def get(self, prop):
+        return 0
+
+    def set(self, prop, value):
+        return True
+
+    def release(self):
+        self.released = True
 
     def read(self):
         if self.delay:
@@ -47,14 +54,16 @@ def test_low_light_flag():
     dim = Camera(capture=FakeCapture(brightness=(20,)), mirror=False)
     bright = Camera(capture=FakeCapture(brightness=(150,)), mirror=False)
     for _ in range(5):
-        dim.read(); bright.read()
-    assert dim.low_light and not bright.low_light
+        dim.read()
+        bright.read()
+    assert dim.low_light
+    assert not bright.low_light
 
 
 def test_timestamps_strictly_increase():
     cam = Camera(capture=FakeCapture(), mirror=False)
     ts = [cam.read()[1] for _ in range(50)]
-    assert all(b > a for a, b in zip(ts, ts[1:]))
+    assert all(b > a for a, b in itertools.pairwise(ts))
 
 
 def test_threaded_returns_newest_and_never_repeats():
@@ -64,9 +73,9 @@ def test_threaded_returns_newest_and_never_repeats():
         for _ in range(20):
             frame, ts = cam.read()
             seen.append((int(frame[0, 0, 0]), ts))
-            time.sleep(0.01)            # slow consumer: the thread should drop stale frames
+            time.sleep(0.01)  # slow consumer: the thread should drop stale frames
         stamps = [t for _, t in seen]
-        assert all(b > a for a, b in zip(stamps, stamps[1:]))
+        assert all(b > a for a, b in itertools.pairwise(stamps))
         assert cam.dropped > 0
     finally:
         cam.release()
@@ -82,5 +91,5 @@ def test_threaded_ends_cleanly():
 
 
 def test_threaded_rejects_video_files(tmp_path):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="live cameras"):
         ThreadedCamera(video_path=str(tmp_path / "x.mp4"), capture=FakeCapture())

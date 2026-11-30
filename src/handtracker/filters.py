@@ -9,7 +9,6 @@ Works element-wise on numpy arrays, so one filter smooths a whole (21, 3) hand.
 from __future__ import annotations
 
 import math
-from typing import Optional
 
 import numpy as np
 
@@ -24,9 +23,9 @@ class OneEuroFilter:
         self.min_cutoff = min_cutoff
         self.beta = beta
         self.d_cutoff = d_cutoff
-        self._x: Optional[np.ndarray] = None
-        self._dx: Optional[np.ndarray] = None
-        self._t: Optional[float] = None
+        self._x: np.ndarray | None = None
+        self._dx: np.ndarray | None = None
+        self._t: float | None = None
 
     def reset(self) -> None:
         self._x = self._dx = self._t = None
