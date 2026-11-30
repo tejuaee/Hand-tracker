@@ -62,7 +62,7 @@ def normalize_landmarks(world_pts: np.ndarray, geometrically_right: bool = True)
     pts -= pts[sk.WRIST]
     scale = np.linalg.norm(pts[sk.MIDDLE_MCP])
     if scale < 1e-9:
-        return pts
+        return np.asarray(pts, dtype=np.float64)
     pts /= scale
 
     y = pts[sk.MIDDLE_MCP] / np.linalg.norm(pts[sk.MIDDLE_MCP])
@@ -70,11 +70,11 @@ def normalize_landmarks(world_pts: np.ndarray, geometrically_right: bool = True)
     x = x - np.dot(x, y) * y
     nx = np.linalg.norm(x)
     if nx < 1e-9:
-        return pts
+        return np.asarray(pts, dtype=np.float64)
     x /= nx
     z = np.cross(x, y)
     rotation = np.stack([x, y, z])  # rows are the new axes
-    return pts @ rotation.T
+    return np.asarray(pts @ rotation.T, dtype=np.float64)
 
 
 class _Track:

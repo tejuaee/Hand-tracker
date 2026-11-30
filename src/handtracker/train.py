@@ -17,6 +17,7 @@ import argparse
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -38,7 +39,7 @@ def sessions(y: np.ndarray, ts: np.ndarray, gap_ms: int = 1000) -> np.ndarray:
     return groups
 
 
-def build_model(kind: str):
+def build_model(kind: str) -> Any:
     from sklearn.neighbors import KNeighborsClassifier
     from sklearn.neural_network import MLPClassifier
     from sklearn.pipeline import make_pipeline

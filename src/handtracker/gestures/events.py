@@ -21,7 +21,7 @@ class GestureEvent:
     data: dict[str, Any] = field(default_factory=dict)
 
 
-Listener = Callable[[GestureEvent], None]
+Listener = Callable[[GestureEvent], object]  # return values are ignored
 
 
 class EventBus:

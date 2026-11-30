@@ -8,6 +8,7 @@ and `render` (drawing). `run` wires real devices together and drives the loop.
 from __future__ import annotations
 
 import argparse
+import functools
 import logging
 import sys
 import time
@@ -140,7 +141,7 @@ class App:
             ord("v"): self.recorder.toggle_mode,
         }
         for digit in range(10):
-            self._keymap[ord(str(digit))] = lambda d=digit: self._select_label(d)
+            self._keymap[ord(str(digit))] = functools.partial(self._select_label, digit)
 
         engine = pipeline.engine
         engine.bus.subscribe(self._on_event)

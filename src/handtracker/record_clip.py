@@ -44,7 +44,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     w, h = cam.resolution
     fps = cam._fps or 30.0
     a.out.parent.mkdir(parents=True, exist_ok=True)
-    writer = cv2.VideoWriter(str(a.out), cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+    writer = cv2.VideoWriter(str(a.out), cv2.VideoWriter.fourcc(*"mp4v"), fps, (w, h))
     win = "Record clip"
     cv2.namedWindow(win, cv2.WINDOW_NORMAL)
     start = time.perf_counter()

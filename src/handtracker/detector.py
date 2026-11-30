@@ -109,5 +109,5 @@ class HandDetector:
     def __enter__(self) -> HandDetector:
         return self
 
-    def __exit__(self, *exc) -> None:
+    def __exit__(self, *exc: object) -> None:
         self.close()

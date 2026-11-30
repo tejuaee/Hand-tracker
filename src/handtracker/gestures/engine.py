@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import replace
+from typing import Any
 
 from ..config import Config
 from ..features import HandFeatures
@@ -108,15 +109,19 @@ class GestureEngine:
         return events
 
     @classmethod
-    def _pinch_event(cls, edge, hand, state, t=None, lost=False) -> GestureEvent:
-        data = {"point": state.point, "distance": state.distance}
+    def _pinch_event(
+        cls, edge: str, hand: Hand, state: PinchState, t: int | None = None, lost: bool = False
+    ) -> GestureEvent:
+        data: dict[str, Any] = {"point": state.point, "distance": state.distance}
         if lost:
             data["lost"] = True
         ev = cls._event(f"pinch_{edge}", PINCH, hand, 1.0, data)
         return replace(ev, timestamp_ms=t) if t is not None else ev
 
     @staticmethod
-    def _event(name, kind, hand, conf, data=None) -> GestureEvent:
+    def _event(
+        name: str, kind: str, hand: Hand, conf: float, data: dict[str, Any] | None = None
+    ) -> GestureEvent:
         return GestureEvent(
             name=name,
             kind=kind,

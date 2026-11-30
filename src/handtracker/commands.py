@@ -32,9 +32,13 @@ def load_bindings(path: Path) -> dict[str, dict[str, Any]]:
     if not path.exists():
         return {}
     data = yaml.safe_load(path.read_text()) or {}
-    bindings = data.get("bindings", data)
+    if not isinstance(data, dict):
+        raise BindingError(f"{path}: expected a mapping of gesture names to bindings")
+    bindings = data.get("bindings", data) or {}
+    if not isinstance(bindings, dict):
+        raise BindingError(f"{path}: 'bindings' must be a mapping of gesture names to bindings")
     for name, b in bindings.items():
-        validate_binding(name, b)
+        validate_binding(str(name), b)
     return bindings
 
 
@@ -60,7 +64,7 @@ class PynputExecutor:
         self._Key = keyboard.Key
         self._Button = mouse.Button
 
-    def _key(self, name: str):
+    def _key(self, name: str) -> Any:
         if len(name) == 1:
             return name
         try:

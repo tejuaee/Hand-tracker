@@ -13,7 +13,7 @@ import math
 import numpy as np
 
 
-def _alpha(cutoff, dt: float):
+def _alpha(cutoff: float | np.ndarray, dt: float) -> float | np.ndarray:
     tau = 1.0 / (2.0 * math.pi * cutoff)
     return 1.0 / (1.0 + tau / dt)
 
@@ -33,13 +33,13 @@ class OneEuroFilter:
     def __call__(self, x: np.ndarray, t: float) -> np.ndarray:
         """Filter sample x taken at time t (seconds)."""
         x = np.asarray(x, dtype=np.float64)
-        if self._x is None or self._t is None:
+        if self._x is None or self._dx is None or self._t is None:
             self._x, self._dx, self._t = x.copy(), np.zeros_like(x), t
-            return x.copy()
+            return np.array(x, copy=True)
 
         dt = t - self._t
         if dt <= 0:
-            return self._x.copy()
+            return np.array(self._x, copy=True)
 
         dx = (x - self._x) / dt
         a_d = _alpha(self.d_cutoff, dt)
@@ -49,4 +49,4 @@ class OneEuroFilter:
         a = _alpha(cutoff, dt)
         self._x = a * x + (1.0 - a) * self._x
         self._t = t
-        return self._x.copy()
+        return np.array(self._x, copy=True)

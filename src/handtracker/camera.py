@@ -76,7 +76,7 @@ class Camera:
         if capture is not None:
             self._cap = capture
         else:
-            self._cap = cv2.VideoCapture(video_path) if self._is_file else _open(index)
+            self._cap = cv2.VideoCapture(video_path) if video_path is not None else _open(index)
         self.black_frames = 0  # consecutive black frames, to warn about a dead camera
         self.brightness = 0.0  # smoothed mean pixel value, to warn about low light
 
@@ -148,7 +148,7 @@ class Camera:
     def __enter__(self) -> Camera:
         return self
 
-    def __exit__(self, *exc) -> None:
+    def __exit__(self, *exc: object) -> None:
         self.release()
 
 
@@ -162,7 +162,7 @@ class ThreadedCamera(Camera):
     returned is available. Not for video files, where every frame matters.
     """
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         if self._is_file:
             raise ValueError("ThreadedCamera is for live cameras; use Camera for video files")

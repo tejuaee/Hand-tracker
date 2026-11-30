@@ -114,7 +114,7 @@ class Recorder:
 # ---- loading / stats ----------------------------------------------------
 
 
-def load_static(data_dir: Path):
+def load_static(data_dir: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Returns (X, y, timestamps) from data/static/*.csv."""
     X, y, ts = [], [], []
     for path in sorted((Path(data_dir) / STATIC).glob("*.csv")):
