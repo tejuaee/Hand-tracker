@@ -6,8 +6,10 @@ MediaPipe types.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import cv2
 import mediapipe as mp
@@ -42,12 +44,16 @@ class HandDetector:
         min_tracking_confidence: float = 0.5,
         mirrored_input: bool = True,
         scan_interval: int = 10,
+        landmarker_factory: Callable[[int], Any] | None = None,
     ) -> None:
+        """`landmarker_factory(num_hands)` replaces MediaPipe landmarker creation (for tests)."""
         model_path = Path(model_path)
-        if not model_path.exists():
+        if landmarker_factory is None and not model_path.exists():
             raise FileNotFoundError(f"Model not found at {model_path}. Run scripts/download_model.sh first.")
 
-        def make(num_hands: int) -> vision.HandLandmarker:
+        def make(num_hands: int) -> Any:
+            if landmarker_factory is not None:
+                return landmarker_factory(num_hands)
             options = vision.HandLandmarkerOptions(
                 base_options=BaseOptions(model_asset_path=str(model_path)),
                 running_mode=vision.RunningMode.VIDEO,
@@ -59,7 +65,7 @@ class HandDetector:
             return vision.HandLandmarker.create_from_options(options)
 
         self._single = make(1)
-        self._multi: vision.HandLandmarker | None = make(max_hands) if max_hands > 1 else None
+        self._multi: Any | None = make(max_hands) if max_hands > 1 else None
         self._scan_interval = max(1, scan_interval)
         self._frame = 0
         self._multi_active = False
@@ -83,23 +89,7 @@ class HandDetector:
         else:
             result = self._single.detect_for_video(image, timestamp_ms)
         self._frame += 1
-
-        hands: list[DetectedHand] = []
-        for lms, world, handed in zip(
-            result.hand_landmarks, result.hand_world_landmarks, result.handedness, strict=False
-        ):
-            label = handed[0].category_name
-            if not self.mirrored_input:
-                label = "Left" if label == "Right" else "Right"
-            hands.append(
-                DetectedHand(
-                    image_pts=np.array([[p.x, p.y, p.z] for p in lms], dtype=np.float64),
-                    world_pts=np.array([[p.x, p.y, p.z] for p in world], dtype=np.float64),
-                    handedness=label,
-                    score=float(handed[0].score),
-                )
-            )
-        return hands
+        return to_detected_hands(result, self.mirrored_input)
 
     def close(self) -> None:
         self._single.close()
@@ -111,3 +101,27 @@ class HandDetector:
 
     def __exit__(self, *exc: object) -> None:
         self.close()
+
+
+def to_detected_hands(result: Any, mirrored_input: bool) -> list[DetectedHand]:
+    """Convert a MediaPipe HandLandmarkerResult into plain numpy DetectedHands.
+
+    MediaPipe labels handedness as if the image were a mirrored selfie, so for
+    unmirrored input the labels are swapped back to the person's real hand.
+    """
+    hands: list[DetectedHand] = []
+    for lms, world, handed in zip(
+        result.hand_landmarks, result.hand_world_landmarks, result.handedness, strict=True
+    ):
+        label = handed[0].category_name
+        if not mirrored_input:
+            label = "Left" if label == "Right" else "Right"
+        hands.append(
+            DetectedHand(
+                image_pts=np.array([[p.x, p.y, p.z] for p in lms], dtype=np.float64),
+                world_pts=np.array([[p.x, p.y, p.z] for p in world], dtype=np.float64),
+                handedness=label,
+                score=float(handed[0].score),
+            )
+        )
+    return hands
