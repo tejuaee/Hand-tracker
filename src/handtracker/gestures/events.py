@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List
+
+log = logging.getLogger(__name__)
 
 POSE, POSE_HOLD, SWIPE, PINCH = "pose", "pose_hold", "swipe", "pinch"
 
@@ -37,5 +40,5 @@ class EventBus:
         for listener in list(self._listeners):
             try:
                 listener(event)
-            except Exception as e:  # keep the app loop alive
-                print(f"[gestures] listener error on {event.name}: {e!r}")
+            except Exception:  # noqa: BLE001 - one bad listener must not stop the app loop
+                log.exception("listener %r failed on %s", listener, event.name)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from dataclasses import replace
 from typing import Dict, List, Optional
 
@@ -13,6 +14,8 @@ from .pinch import PinchState, PinchTracker
 from .rules import RuleClassifier
 from .swipe import SwipeDetector
 
+log = logging.getLogger(__name__)
+
 
 def make_classifier(cfg: Config) -> PoseClassifier:
     """Pick the pose classifier from cfg.classifier: rules | ml | auto."""
@@ -22,10 +25,10 @@ def make_classifier(cfg: Config) -> PoseClassifier:
         from .ml import MLClassifier
         try:
             return MLClassifier(cfg.classifier_path, cfg.ml_min_confidence)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - any unreadable model falls back to rules in auto mode
             if cfg.classifier == "ml":
                 raise
-            print(f"[gestures] couldn't load {cfg.classifier_path} ({e}); using rules")
+            log.warning("couldn't load %s (%s); using rules", cfg.classifier_path, e)
     return RuleClassifier(cfg)
 
 

@@ -7,12 +7,15 @@ you launch from (System Settings > Privacy & Security > Accessibility).
 
 from __future__ import annotations
 
+import logging
 import shlex
 import subprocess
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from .gestures.events import GestureEvent
+
+logger = logging.getLogger(__name__)
 
 ACTIONS = ("key", "click", "scroll", "shell", "log")
 
@@ -87,7 +90,7 @@ class CommandDispatcher:
         bindings: Dict[str, Dict[str, Any]],
         armed: bool = False,
         executor: Optional[Any] = None,
-        log: Callable[[str], None] = print,
+        log: Callable[[str], None] = logger.info,
     ) -> None:
         for name, b in bindings.items():
             validate_binding(name, b)
@@ -121,7 +124,7 @@ class CommandDispatcher:
 
         desc = describe(b)
         if not self.armed or b["action"] == "log":
-            self._log(f"[commands] {event.name} -> {desc}" + ("" if self.armed else " (disarmed)"))
+            self._log(f"{event.name} -> {desc}" + ("" if self.armed else " (disarmed)"))
             return desc
 
         ex = self._get_executor()
@@ -134,7 +137,7 @@ class CommandDispatcher:
             ex.scroll(int(b.get("amount", -3)))
         elif action == "shell":
             ex.shell(b["cmd"])
-        self._log(f"[commands] {event.name} -> {desc}")
+        self._log(f"{event.name} -> {desc}")
         return desc
 
 
