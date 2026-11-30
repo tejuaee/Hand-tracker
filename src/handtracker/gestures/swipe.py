@@ -2,22 +2,25 @@
 
 from __future__ import annotations
 
-from typing import Optional, Tuple
-
 from .. import skeleton as sk
 from ..hand import Hand
 
 
 class SwipeDetector:
-    def __init__(self, window_ms: int = 350, min_distance: float = 0.18,
-                 axis_ratio: float = 2.0, cooldown_ms: int = 800) -> None:
+    def __init__(
+        self,
+        window_ms: int = 350,
+        min_distance: float = 0.18,
+        axis_ratio: float = 2.0,
+        cooldown_ms: int = 800,
+    ) -> None:
         self.window_ms = window_ms
         self.min_distance = min_distance
         self.axis_ratio = axis_ratio
         self.cooldown_ms = cooldown_ms
-        self._last_fired = -10 ** 9
+        self._last_fired = -(10**9)
 
-    def update(self, hand: Hand) -> Optional[Tuple[str, float]]:
+    def update(self, hand: Hand) -> tuple[str, float] | None:
         """Returns (swipe_<dir>, speed) when a swipe completes, in screen directions."""
         t = hand.timestamp_ms
         if t - self._last_fired < self.cooldown_ms:

@@ -1,22 +1,22 @@
 import numpy as np
 
+from conftest import hand_obj, pose
 from handtracker import features
 from handtracker.recorder import Recorder, dataset_stats, load_static
-
-from conftest import hand_obj, pose
 
 
 def test_static_round_trip(tmp_path):
     rec = Recorder(tmp_path, ["none", "fist"], ["none", "swipe_left"])
-    assert rec.select(1) and rec.label == "fist"
+    assert rec.select(1)
+    assert rec.label == "fist"
     rec.toggle_recording()
-    assert not rec.select(0)                 # can't switch label mid-recording
+    assert not rec.select(0)  # can't switch label mid-recording
     for i in range(5):
         rec.update([hand_obj(pose("fist"), ts=i * 33), hand_obj(pose("fist"), hid=2, ts=i * 33)])
     rec.toggle_recording()
-    rec.update([hand_obj(pose("fist"), ts=999)])   # not recording: ignored
+    rec.update([hand_obj(pose("fist"), ts=999)])  # not recording: ignored
 
-    X, y, ts = load_static(tmp_path)
+    X, y, _ts = load_static(tmp_path)
     assert X.shape == (10, features.FEATURE_VECTOR_SIZE)
     assert set(y) == {"fist"}
     np.testing.assert_allclose(X[0], features.vector(hand_obj(pose("fist"))), atol=1e-5)
@@ -29,8 +29,7 @@ def test_sequence_saves_first_hand_only(tmp_path):
     rec.select(1)
     rec.toggle_recording()
     for i in range(8):
-        rec.update([hand_obj(pose("open_palm"), hid=3, ts=i * 33),
-                    hand_obj(pose("fist"), hid=4, ts=i * 33)])
+        rec.update([hand_obj(pose("open_palm"), hid=3, ts=i * 33), hand_obj(pose("fist"), hid=4, ts=i * 33)])
     path = rec.toggle_recording()
     data = np.load(path)
     assert data["vectors"].shape == (8, features.FEATURE_VECTOR_SIZE)

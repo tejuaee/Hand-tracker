@@ -1,12 +1,10 @@
 import numpy as np
-import pytest
 
+from conftest import random_rotation
 from handtracker import skeleton as sk
 from handtracker.config import Config
 from handtracker.detector import DetectedHand
 from handtracker.hand import HandTracker, normalize_landmarks
-
-from conftest import random_rotation
 
 
 def test_normalized_frame(open_hand):
@@ -65,7 +63,7 @@ def test_tracker_smoothing_reduces_jitter():
     tr = HandTracker(Config())
     xs = []
     for i in range(120):
-        hand, = tr.update([_det(0.5 + rng.normal(scale=0.005))], i * 33, True)
+        (hand,) = tr.update([_det(0.5 + rng.normal(scale=0.005))], i * 33, True)
         xs.append(hand.image_pts[0, 0])
     assert np.std(xs[20:]) < 0.005 * 0.6
 

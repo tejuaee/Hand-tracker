@@ -13,7 +13,6 @@ from __future__ import annotations
 import csv
 import time
 from pathlib import Path
-from typing import Dict, List, Optional
 
 import numpy as np
 
@@ -27,15 +26,15 @@ FEATURE_COLUMNS = [f"f{i}" for i in range(features.FEATURE_VECTOR_SIZE)]
 
 
 class Recorder:
-    def __init__(self, data_dir: Path, static_labels: List[str], sequence_labels: List[str]) -> None:
+    def __init__(self, data_dir: Path, static_labels: list[str], sequence_labels: list[str]) -> None:
         self.data_dir = Path(data_dir)
         self.labels = {STATIC: list(static_labels), SEQUENCE: list(sequence_labels)}
         self.mode = STATIC
         self.label_index = 0
         self.recording = False
-        self.session_count = 0          # rows or frames captured in the current recording
-        self._seq_frames: List[Hand] = []
-        self._seq_hand_id: Optional[int] = None
+        self.session_count = 0  # rows or frames captured in the current recording
+        self._seq_frames: list[Hand] = []
+        self._seq_hand_id: int | None = None
 
     # ---- controls -------------------------------------------------------
 
@@ -55,7 +54,7 @@ class Recorder:
         self.mode = SEQUENCE if self.mode == STATIC else STATIC
         self.label_index = 0
 
-    def toggle_recording(self) -> Optional[Path]:
+    def toggle_recording(self) -> Path | None:
         """Start or stop. Returns the saved file when a sequence recording stops."""
         if not self.recording:
             self.recording = True
@@ -69,7 +68,7 @@ class Recorder:
 
     # ---- per frame ------------------------------------------------------
 
-    def update(self, hands: List[Hand]) -> None:
+    def update(self, hands: list[Hand]) -> None:
         if not self.recording or not hands:
             return
         if self.mode == STATIC:
@@ -82,7 +81,7 @@ class Recorder:
                 self._seq_frames.append(hand)
                 self.session_count += 1
 
-    def _write_static(self, hands: List[Hand]) -> None:
+    def _write_static(self, hands: list[Hand]) -> None:
         path = self.data_dir / STATIC / f"{self.label}.csv"
         path.parent.mkdir(parents=True, exist_ok=True)
         new = not path.exists()
@@ -92,12 +91,10 @@ class Recorder:
                 writer.writerow(META_COLUMNS + FEATURE_COLUMNS)
             for hand in hands:
                 vec = features.vector(hand)
-                writer.writerow(
-                    [hand.timestamp_ms, hand.id, hand.handedness] + [f"{v:.6f}" for v in vec]
-                )
+                writer.writerow([hand.timestamp_ms, hand.id, hand.handedness] + [f"{v:.6f}" for v in vec])
                 self.session_count += 1
 
-    def _save_sequence(self) -> Optional[Path]:
+    def _save_sequence(self) -> Path | None:
         frames = self._seq_frames
         self._seq_frames = []
         if len(frames) < 2:
@@ -116,7 +113,8 @@ class Recorder:
 
 # ---- loading / stats ----------------------------------------------------
 
-def load_static(data_dir: Path):
+
+def load_static(data_dir: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Returns (X, y, timestamps) from data/static/*.csv."""
     X, y, ts = [], [], []
     for path in sorted((Path(data_dir) / STATIC).glob("*.csv")):
@@ -129,14 +127,14 @@ def load_static(data_dir: Path):
                 if len(row) != len(META_COLUMNS) + len(FEATURE_COLUMNS):
                     continue
                 ts.append(int(row[0]))
-                X.append([float(v) for v in row[len(META_COLUMNS):]])
+                X.append([float(v) for v in row[len(META_COLUMNS) :]])
                 y.append(path.stem)
     return np.array(X, dtype=np.float64).reshape(-1, features.FEATURE_VECTOR_SIZE), np.array(y), np.array(ts)
 
 
-def dataset_stats(data_dir: Path) -> Dict[str, Dict[str, int]]:
+def dataset_stats(data_dir: Path) -> dict[str, dict[str, int]]:
     data_dir = Path(data_dir)
-    stats: Dict[str, Dict[str, int]] = {STATIC: {}, SEQUENCE: {}}
+    stats: dict[str, dict[str, int]] = {STATIC: {}, SEQUENCE: {}}
     for path in sorted((data_dir / STATIC).glob("*.csv")):
         with path.open() as f:
             stats[STATIC][path.stem] = max(sum(1 for _ in f) - 1, 0)

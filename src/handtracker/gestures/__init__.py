@@ -5,7 +5,7 @@ debouncer turns noisy labels into clean events, and a swipe detector watches
 hand motion. Everything comes out as GestureEvents on an EventBus.
 """
 
-from .events import EventBus, GestureEvent
 from .engine import GestureEngine
+from .events import EventBus, GestureEvent
 
-__all__ = ["EventBus", "GestureEvent", "GestureEngine"]
+__all__ = ["EventBus", "GestureEngine", "GestureEvent"]

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Tuple
 
 import numpy as np
 
@@ -16,12 +15,12 @@ EXTENDED, HALF, CURLED = "extended", "half", "curled"
 
 @dataclass
 class HandFeatures:
-    angles: np.ndarray                 # (15,) flexion degrees, 0 = straight; order = skeleton.FLEXION_JOINTS
-    finger_states: Dict[str, str]      # finger name -> extended | half | curled
-    pinch: Dict[str, float]            # thumb tip -> other fingertip distance / palm size
-    palm_normal: np.ndarray            # (3,) unit vector out of the palm, camera space
-    palm_facing: str                   # "camera" | "away" | "side"
-    velocity: Tuple[float, float]      # wrist speed in image units per second (x, y)
+    angles: np.ndarray  # (15,) flexion degrees, 0 = straight; order = skeleton.FLEXION_JOINTS
+    finger_states: dict[str, str]  # finger name -> extended | half | curled
+    pinch: dict[str, float]  # thumb tip -> other fingertip distance / palm size
+    palm_normal: np.ndarray  # (3,) unit vector out of the palm, camera space
+    palm_facing: str  # "camera" | "away" | "side"
+    velocity: tuple[float, float]  # wrist speed in image units per second (x, y)
 
     @property
     def extended_count(self) -> int:
@@ -43,10 +42,10 @@ def flexion_angles(pts: np.ndarray) -> np.ndarray:
     return out
 
 
-def finger_states(angles: np.ndarray, cfg: Config) -> Dict[str, str]:
-    states: Dict[str, str] = {}
+def finger_states(angles: np.ndarray, cfg: Config) -> dict[str, str]:
+    states: dict[str, str] = {}
     for f, name in enumerate(sk.FINGER_NAMES):
-        cmc_or_mcp, mid, distal = angles[3 * f: 3 * f + 3]
+        cmc_or_mcp, mid, distal = angles[3 * f : 3 * f + 3]
         if name == "thumb":
             # The CMC joint moves a lot even with a straight thumb, so use MCP + IP only.
             bend = mid + distal
@@ -58,12 +57,11 @@ def finger_states(angles: np.ndarray, cfg: Config) -> Dict[str, str]:
     return states
 
 
-def pinch_distances(pts: np.ndarray) -> Dict[str, float]:
+def pinch_distances(pts: np.ndarray) -> dict[str, float]:
     palm = np.linalg.norm(pts[sk.MIDDLE_MCP] - pts[sk.WRIST]) or 1.0
     thumb = pts[sk.THUMB_TIP]
     return {
-        name: float(np.linalg.norm(pts[sk.FINGERS[name][-1]] - thumb) / palm)
-        for name in sk.FINGER_NAMES[1:]
+        name: float(np.linalg.norm(pts[sk.FINGERS[name][-1]] - thumb) / palm) for name in sk.FINGER_NAMES[1:]
     }
 
 
@@ -86,7 +84,7 @@ def palm_facing(normal: np.ndarray, threshold: float = 0.5) -> str:
     return "side"
 
 
-def wrist_velocity(hand: Hand, window: int = 5) -> Tuple[float, float]:
+def wrist_velocity(hand: Hand, window: int = 5) -> tuple[float, float]:
     hist = list(hand.history)[-window:]
     if len(hist) < 2:
         return (0.0, 0.0)
@@ -110,12 +108,14 @@ def compute(hand: Hand, cfg: Config) -> HandFeatures:
     )
 
 
-FEATURE_VECTOR_SIZE = sk.NUM_LANDMARKS * 3 + len(sk.FLEXION_JOINTS)   # 63 + 15 = 78
+FEATURE_VECTOR_SIZE = sk.NUM_LANDMARKS * 3 + len(sk.FLEXION_JOINTS)  # 63 + 15 = 78
 
 
 def vector(hand: Hand) -> np.ndarray:
     """Fixed-length pose descriptor for ML: normalized coords + flexion angles scaled to 0..1."""
-    return np.concatenate([
-        hand.normalized().ravel(),
-        flexion_angles(hand.world_pts) / 180.0,
-    ])
+    return np.concatenate(
+        [
+            hand.normalized().ravel(),
+            flexion_angles(hand.world_pts) / 180.0,
+        ]
+    )

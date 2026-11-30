@@ -13,7 +13,7 @@ from __future__ import annotations
 import argparse
 import sys
 import time
-from typing import Optional, Sequence
+from collections.abc import Sequence
 
 from .camera import CameraError, find_camera, open_camera
 from .config import Config
@@ -21,7 +21,7 @@ from .pipeline import Pipeline
 from .renderer import HudStatus, Renderer
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Benchmark the hand pipeline without a window.")
     p.add_argument("--camera", type=int)
     p.add_argument("--video")
@@ -72,7 +72,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     elapsed = time.perf_counter() - start
     source = a.video or f"camera {index} ({'threaded' if not a.no_thread else 'main thread'})"
     print(f"source: {source}, {resolution[0]}x{resolution[1]}")
-    print(f"{frames} frames in {elapsed:.1f}s = {frames / elapsed:.1f} FPS, hand in {hand_frames / max(frames, 1):.0%}")
+    print(
+        f"{frames} frames in {elapsed:.1f}s = {frames / elapsed:.1f} FPS, "
+        f"hand in {hand_frames / max(frames, 1):.0%}"
+    )
     if hasattr(camera, "dropped"):
         print(f"stale frames dropped by capture thread: {camera.dropped}")
     print(prof.report())

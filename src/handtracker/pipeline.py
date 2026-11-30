@@ -4,7 +4,6 @@ detect -> track/smooth -> features -> gestures."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
 
 import numpy as np
 
@@ -20,16 +19,20 @@ from .profiler import Profiler
 @dataclass
 class FrameResult:
     timestamp_ms: int
-    hands: List[Hand]
-    feats: Dict[int, HandFeatures]
-    events: List[GestureEvent] = field(default_factory=list)
+    hands: list[Hand]
+    feats: dict[int, HandFeatures]
+    events: list[GestureEvent] = field(default_factory=list)
 
 
 class Pipeline:
-    def __init__(self, cfg: Config, mirrored: bool = True,
-                 detector: Optional[HandDetector] = None,
-                 engine: Optional[GestureEngine] = None,
-                 profiler: Optional[Profiler] = None) -> None:
+    def __init__(
+        self,
+        cfg: Config,
+        mirrored: bool = True,
+        detector: HandDetector | None = None,
+        engine: GestureEngine | None = None,
+        profiler: Profiler | None = None,
+    ) -> None:
         self.cfg = cfg
         self.detector = detector or HandDetector(
             cfg.model_path,

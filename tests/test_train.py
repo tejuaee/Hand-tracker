@@ -1,13 +1,10 @@
 import numpy as np
 import pytest
 
-from handtracker import features
-from handtracker.config import Config
+from conftest import POSES, hand_obj, make_hand, random_rotation
 from handtracker.gestures.ml import MLClassifier
 from handtracker.recorder import Recorder
 from handtracker.train import sessions, train
-
-from conftest import CURL, THUMB_CURL, hand_obj, make_hand, random_rotation, POSES
 
 LABELS = ["open_palm", "fist", "point", "peace"]
 
@@ -30,12 +27,13 @@ def test_train_and_classify(tmp_path):
     rng = np.random.default_rng(3)
     rec = Recorder(tmp_path / "data", LABELS, ["none"])
     t = 0
-    for session in range(3):
+    for _session in range(3):
         for i, name in enumerate(LABELS):
             rec.select(i)
             rec.toggle_recording()
             for _ in range(20):
-                rec.update([hand_obj(noisy(name, rng), ts=t)]); t += 33
+                rec.update([hand_obj(noisy(name, rng), ts=t)])
+                t += 33
             rec.toggle_recording()
             t += 3000
 
@@ -47,13 +45,27 @@ def test_train_and_classify(tmp_path):
     for name in LABELS:
         h = hand_obj(noisy(name, rng))
         pred = clf.classify(h, None)
-        assert pred is not None and pred[0] == name
+        assert pred is not None
+        assert pred[0] == name
 
 
 def test_train_refuses_tiny_dataset(tmp_path):
     rec = Recorder(tmp_path, ["fist", "point"], ["none"])
     for i in range(2):
-        rec.select(i); rec.toggle_recording()
-        rec.update([hand_obj(make_hand())]); rec.toggle_recording()
+        rec.select(i)
+        rec.toggle_recording()
+        rec.update([hand_obj(make_hand())])
+        rec.toggle_recording()
     with pytest.raises(SystemExit, match="at least"):
         train(tmp_path, tmp_path / "m.joblib", verbose=False)
+
+
+def test_ml_classifier_rejects_model_with_wrong_feature_size(tmp_path):
+    import joblib
+
+    from handtracker.gestures.ml import MLClassifier
+
+    path = tmp_path / "old.joblib"
+    joblib.dump({"model": None, "feature_size": 3}, path)
+    with pytest.raises(ValueError, match="Retrain"):
+        MLClassifier(path)

@@ -1,10 +1,9 @@
 from collections import deque
 
+from conftest import hand_obj, pose
 from handtracker.config import Config
 from handtracker.gestures import GestureEngine
 from handtracker.gestures.base import PoseClassifier
-
-from conftest import hand_obj, pose
 
 
 class Scripted(PoseClassifier):
@@ -43,16 +42,20 @@ def test_brief_dropout_keeps_state():
     eng.bus.subscribe(got.append)
     clf.label = "peace"
     t = 0
-    for i in range(10):
-        eng.update([hand_obj(pose("peace"), ts=t)], {1: None}, t); t += 33
-    eng.update([], {}, t); t += 33          # one missed frame
-    for i in range(10):
-        eng.update([hand_obj(pose("peace"), ts=t)], {1: None}, t); t += 33
+    for _i in range(10):
+        eng.update([hand_obj(pose("peace"), ts=t)], {1: None}, t)
+        t += 33
+    eng.update([], {}, t)
+    t += 33  # one missed frame
+    for _i in range(10):
+        eng.update([hand_obj(pose("peace"), ts=t)], {1: None}, t)
+        t += 33
     assert [e.name for e in got] == ["peace"]
 
 
-def test_listener_error_does_not_break_engine(capsys):
-    clf = Scripted(); clf.label = "ok"
+def test_listener_error_does_not_break_engine(caplog):
+    clf = Scripted()
+    clf.label = "ok"
     eng = GestureEngine(Config(), classifier=clf)
     eng.bus.subscribe(lambda e: 1 / 0)
     got = []
@@ -60,4 +63,4 @@ def test_listener_error_does_not_break_engine(capsys):
     for i in range(10):
         eng.update([hand_obj(pose("ok"), ts=i * 33)], {1: None}, i * 33)
     assert [e.name for e in got] == ["ok"]
-    assert "listener error" in capsys.readouterr().out
+    assert any("failed on ok" in r.getMessage() and r.exc_info for r in caplog.records)

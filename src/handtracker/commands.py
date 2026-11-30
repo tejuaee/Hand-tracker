@@ -7,12 +7,16 @@ you launch from (System Settings > Privacy & Security > Accessibility).
 
 from __future__ import annotations
 
+import logging
 import shlex
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
 from .gestures.events import GestureEvent
+
+logger = logging.getLogger(__name__)
 
 ACTIONS = ("key", "click", "scroll", "shell", "log")
 
@@ -21,16 +25,20 @@ class BindingError(ValueError):
     pass
 
 
-def load_bindings(path: Path) -> Dict[str, Dict[str, Any]]:
+def load_bindings(path: Path) -> dict[str, dict[str, Any]]:
     import yaml
 
     path = Path(path)
     if not path.exists():
         return {}
     data = yaml.safe_load(path.read_text()) or {}
-    bindings = data.get("bindings", data)
+    if not isinstance(data, dict):
+        raise BindingError(f"{path}: expected a mapping of gesture names to bindings")
+    bindings = data.get("bindings", data) or {}
+    if not isinstance(bindings, dict):
+        raise BindingError(f"{path}: 'bindings' must be a mapping of gesture names to bindings")
     for name, b in bindings.items():
-        validate_binding(name, b)
+        validate_binding(str(name), b)
     return bindings
 
 
@@ -56,7 +64,7 @@ class PynputExecutor:
         self._Key = keyboard.Key
         self._Button = mouse.Button
 
-    def _key(self, name: str):
+    def _key(self, name: str) -> Any:
         if len(name) == 1:
             return name
         try:
@@ -64,7 +72,7 @@ class PynputExecutor:
         except AttributeError:
             raise BindingError(f"unknown key '{name}'") from None
 
-    def key(self, keys: List[str]) -> None:
+    def key(self, keys: list[str]) -> None:
         resolved = [self._key(k) for k in keys]
         for k in resolved:
             self._kb.press(k)
@@ -84,10 +92,10 @@ class PynputExecutor:
 class CommandDispatcher:
     def __init__(
         self,
-        bindings: Dict[str, Dict[str, Any]],
+        bindings: dict[str, dict[str, Any]],
         armed: bool = False,
-        executor: Optional[Any] = None,
-        log: Callable[[str], None] = print,
+        executor: Any | None = None,
+        log: Callable[[str], None] = logger.info,
     ) -> None:
         for name, b in bindings.items():
             validate_binding(name, b)
@@ -95,10 +103,10 @@ class CommandDispatcher:
         self.armed = armed
         self._executor = executor
         self._log = log
-        self._last_fired: Dict[str, int] = {}
+        self._last_fired: dict[str, int] = {}
 
     @classmethod
-    def from_file(cls, path: Path, armed: bool = False) -> "CommandDispatcher":
+    def from_file(cls, path: Path, armed: bool = False) -> CommandDispatcher:
         return cls(load_bindings(path), armed=armed)
 
     def _get_executor(self):
@@ -106,7 +114,7 @@ class CommandDispatcher:
             self._executor = PynputExecutor()
         return self._executor
 
-    def handle(self, event: GestureEvent) -> Optional[str]:
+    def handle(self, event: GestureEvent) -> str | None:
         """Event bus listener. Returns a description of what ran (or would run)."""
         b = self.bindings.get(event.name)
         if b is None:
@@ -121,7 +129,7 @@ class CommandDispatcher:
 
         desc = describe(b)
         if not self.armed or b["action"] == "log":
-            self._log(f"[commands] {event.name} -> {desc}" + ("" if self.armed else " (disarmed)"))
+            self._log(f"{event.name} -> {desc}" + ("" if self.armed else " (disarmed)"))
             return desc
 
         ex = self._get_executor()
@@ -134,11 +142,11 @@ class CommandDispatcher:
             ex.scroll(int(b.get("amount", -3)))
         elif action == "shell":
             ex.shell(b["cmd"])
-        self._log(f"[commands] {event.name} -> {desc}")
+        self._log(f"{event.name} -> {desc}")
         return desc
 
 
-def describe(b: Dict[str, Any]) -> str:
+def describe(b: dict[str, Any]) -> str:
     a = b["action"]
     if a == "key":
         return "key " + "+".join(b["keys"])

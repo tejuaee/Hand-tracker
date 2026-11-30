@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -27,15 +26,15 @@ class DebugFlags:
     show_indices: bool = False
     show_bbox: bool = False
     show_features: bool = True
-    show_world: bool = False      # 3D side view of the first hand
-    show_profile: bool = False    # per-stage timings
+    show_world: bool = False  # 3D side view of the first hand
+    show_profile: bool = False  # per-stage timings
 
 
 class Renderer:
     def __init__(self, cfg: Config) -> None:
         self.cfg = cfg
         self.flags = DebugFlags()
-        self._joint_color: Dict[int, Tuple[int, int, int]] = {}
+        self._joint_color: dict[int, tuple[int, int, int]] = {}
         for name, chain in sk.FINGERS.items():
             for idx in chain:
                 self._joint_color[idx] = cfg.finger_colors[name]
@@ -44,8 +43,9 @@ class Renderer:
 
     # ---- per hand -------------------------------------------------------
 
-    def draw_hand(self, frame: np.ndarray, hand: Hand, feats: Optional[HandFeatures] = None,
-                  pose: Optional[str] = None) -> None:
+    def draw_hand(
+        self, frame: np.ndarray, hand: Hand, feats: HandFeatures | None = None, pose: str | None = None
+    ) -> None:
         h, w = frame.shape[:2]
         px = np.column_stack([hand.image_pts[:, 0] * w, hand.image_pts[:, 1] * h])
         pts = px.round().astype(int)
@@ -66,7 +66,7 @@ class Renderer:
         # Closer joints get drawn slightly bigger. Draw far joints first so near ones sit on top.
         z = hand.image_pts[:, 2]
         for idx in np.argsort(-z):
-            r = int(round(base_radius * float(np.clip(1.0 - z[idx] * 4.0, 0.7, 1.6))))
+            r = round(base_radius * float(np.clip(1.0 - z[idx] * 4.0, 0.7, 1.6)))
             cv2.circle(frame, tuple(pts[idx]), r, self._joint_color[idx], -1, cv2.LINE_AA)
             cv2.circle(frame, tuple(pts[idx]), r, WHITE, 1, cv2.LINE_AA)
 
@@ -105,17 +105,20 @@ class Renderer:
         h, w = frame.shape[:2]
         size = min(size, h // 2, w // 3)
         x0, y0 = w - size - 10, h - size - 50
-        roi = frame[y0:y0 + size, x0:x0 + size]
-        roi[:] = (roi * 0.35).astype(roi.dtype)        # darken the background
+        roi = frame[y0 : y0 + size, x0 : x0 + size]
+        roi[:] = (roi * 0.35).astype(roi.dtype)  # darken the background
         cv2.rectangle(frame, (x0, y0), (x0 + size, y0 + size), (90, 90, 90), 1, cv2.LINE_AA)
 
         pts = hand.world_pts - hand.world_pts.mean(axis=0)
-        a = t_s * 0.8                                   # radians; about one turn per 8 s
+        a = t_s * 0.8  # radians; about one turn per 8 s
         rot = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
         pts = pts @ rot.T
-        scale = size / 0.22                             # pixels per metre: a hand is ~0.2 m
-        px = np.column_stack([pts[:, 0] * scale + x0 + size / 2,
-                              pts[:, 1] * scale + y0 + size / 2]).round().astype(int)
+        scale = size / 0.22  # pixels per metre: a hand is ~0.2 m
+        px = (
+            np.column_stack([pts[:, 0] * scale + x0 + size / 2, pts[:, 1] * scale + y0 + size / 2])
+            .round()
+            .astype(int)
+        )
         depth = pts[:, 2]
 
         bones = [(a_, b_, self.cfg.palm_color) for a_, b_ in sk.PALM_BONES]
@@ -128,8 +131,8 @@ class Renderer:
             cv2.circle(frame, tuple(px[idx]), 4, self._joint_color[idx], -1, cv2.LINE_AA)
         _text(frame, f"3D  #{hand.id} {hand.handedness}", (x0 + 6, y0 + 18), 0.45)
 
-    def draw_profile(self, frame: np.ndarray, timings: Dict[str, float]) -> None:
-        h, w = frame.shape[:2]
+    def draw_profile(self, frame: np.ndarray, timings: dict[str, float]) -> None:
+        _h, w = frame.shape[:2]
         lines = [f"{k:<9}{v:5.1f} ms" for k, v in timings.items()]
         y = 24
         for line in lines:
@@ -138,7 +141,7 @@ class Renderer:
 
     # ---- HUD ------------------------------------------------------------
 
-    def draw_hud(self, frame: np.ndarray, status: "HudStatus") -> None:
+    def draw_hud(self, frame: np.ndarray, status: HudStatus) -> None:
         rows = [
             f"FPS {status.fps:5.1f}   detect {status.detect_ms:4.1f} ms ({status.detector_mode})",
             f"hands {status.hands}   classifier {status.classifier}",
@@ -165,7 +168,12 @@ class Renderer:
             _text(frame, status.rec_line, (10, y), 0.6, RED if status.recording else WHITE)
 
         h = frame.shape[0]
-        _text(frame, "Q quit  L labels  B box  F features  W 3D  P timings  S smooth  M mirror  C commands  N camera", (10, h - 30), 0.45)
+        _text(
+            frame,
+            "Q quit  L labels  B box  F features  W 3D  P timings  S smooth  M mirror  C commands  N camera",
+            (10, h - 30),
+            0.45,
+        )
         _text(frame, "R record  V static/sequence  0-9 pick label", (10, h - 12), 0.45)
 
 
@@ -179,14 +187,20 @@ class HudStatus:
     smoothing: bool = True
     mirror: bool = True
     commands_armed: bool = False
-    event: Optional[str] = None
+    event: str | None = None
     recording: bool = False
-    rec_line: Optional[str] = None
-    warnings: List[str] = field(default_factory=list)
+    rec_line: str | None = None
+    warnings: list[str] = field(default_factory=list)
 
 
-def _text(frame: np.ndarray, text: str, org: Tuple[int, int], scale: float,
-          color: Tuple[int, int, int] = WHITE, thickness: int = 1) -> None:
+def _text(
+    frame: np.ndarray,
+    text: str,
+    org: tuple[int, int],
+    scale: float,
+    color: tuple[int, int, int] = WHITE,
+    thickness: int = 1,
+) -> None:
     x, y = int(org[0]), int(org[1])
     # Outline with same-weight offset copies: in OpenCV 5 a thicker stroke also makes
     # glyphs wider, so a thick black pass doesn't line up with the coloured text.

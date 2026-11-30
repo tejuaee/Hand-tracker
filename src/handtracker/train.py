@@ -15,8 +15,9 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Optional, Sequence
+from typing import Any
 
 import numpy as np
 
@@ -38,7 +39,7 @@ def sessions(y: np.ndarray, ts: np.ndarray, gap_ms: int = 1000) -> np.ndarray:
     return groups
 
 
-def build_model(kind: str):
+def build_model(kind: str) -> Any:
     from sklearn.neighbors import KNeighborsClassifier
     from sklearn.neural_network import MLPClassifier
     from sklearn.pipeline import make_pipeline
@@ -63,7 +64,7 @@ def train(data_dir: Path, out: Path, kind: str = "mlp", verbose: bool = True) ->
     labels, counts = np.unique(y, return_counts=True)
     if len(labels) < 2:
         raise SystemExit("Need at least 2 labels to train.")
-    small = [f"{l} ({c})" for l, c in zip(labels, counts) if c < MIN_PER_LABEL]
+    small = [f"{l} ({c})" for l, c in zip(labels, counts, strict=False) if c < MIN_PER_LABEL]
     if small:
         raise SystemExit(f"Need at least {MIN_PER_LABEL} samples per label; too few: {', '.join(small)}")
 
@@ -88,7 +89,7 @@ def train(data_dir: Path, out: Path, kind: str = "mlp", verbose: bool = True) ->
         cm = confusion_matrix(y, pred, labels=labels)
         width = max(len(l) for l in labels) + 1
         print(" " * width + "".join(f"{l[:6]:>7}" for l in labels))
-        for l, row in zip(labels, cm):
+        for l, row in zip(labels, cm, strict=False):
             print(f"{l:<{width}}" + "".join(f"{v:>7}" for v in row))
         if n_groups_min < 2:
             print("\nTip: record each label in 2+ separate sessions for an honest score.")
@@ -96,14 +97,15 @@ def train(data_dir: Path, out: Path, kind: str = "mlp", verbose: bool = True) ->
     model.fit(X, y)
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump({"model": model, "feature_size": features.FEATURE_VECTOR_SIZE, "kind": kind,
-                 "cv_accuracy": acc}, out)
+    joblib.dump(
+        {"model": model, "feature_size": features.FEATURE_VECTOR_SIZE, "kind": kind, "cv_accuracy": acc}, out
+    )
     if verbose:
         print(f"\nsaved {out}")
     return {"accuracy": acc, "labels": list(labels), "path": out}
 
 
-def main(argv: Optional[Sequence[str]] = None) -> None:
+def main(argv: Sequence[str] | None = None) -> None:
     cfg = Config()
     p = argparse.ArgumentParser(description="Train the gesture pose classifier.")
     p.add_argument("--data", type=Path, default=cfg.data_dir)

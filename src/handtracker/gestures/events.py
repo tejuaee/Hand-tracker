@@ -1,30 +1,34 @@
 from __future__ import annotations
 
+import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List
+from typing import Any
+
+log = logging.getLogger(__name__)
 
 POSE, POSE_HOLD, SWIPE, PINCH = "pose", "pose_hold", "swipe", "pinch"
 
 
 @dataclass(frozen=True)
 class GestureEvent:
-    name: str                  # e.g. "fist", "fist_hold", "swipe_left", "pinch_down"
-    kind: str                  # pose | pose_hold | swipe | pinch
+    name: str  # e.g. "fist", "fist_hold", "swipe_left", "pinch_down"
+    kind: str  # pose | pose_hold | swipe | pinch
     hand_id: int
     handedness: str
     timestamp_ms: int
     confidence: float = 1.0
-    data: Dict[str, Any] = field(default_factory=dict)
+    data: dict[str, Any] = field(default_factory=dict)
 
 
-Listener = Callable[[GestureEvent], None]
+Listener = Callable[[GestureEvent], object]  # return values are ignored
 
 
 class EventBus:
     """Minimal publish/subscribe. A listener that raises doesn't stop the others."""
 
     def __init__(self) -> None:
-        self._listeners: List[Listener] = []
+        self._listeners: list[Listener] = []
 
     def subscribe(self, listener: Listener) -> Listener:
         self._listeners.append(listener)
@@ -37,5 +41,5 @@ class EventBus:
         for listener in list(self._listeners):
             try:
                 listener(event)
-            except Exception as e:  # keep the app loop alive
-                print(f"[gestures] listener error on {event.name}: {e!r}")
+            except Exception:
+                log.exception("listener %r failed on %s", listener, event.name)

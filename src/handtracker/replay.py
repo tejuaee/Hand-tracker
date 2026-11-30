@@ -13,9 +13,9 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence
 
 from .camera import Camera
 from .config import Config
@@ -29,15 +29,15 @@ PRESENCE_TOLERANCE = 0.05
 class ReplayResult:
     video: str
     frames: int = 0
-    hand_frames: int = 0                    # frames with at least one hand
-    events: List[Dict] = field(default_factory=list)   # {"t": ms, "name": str, "hand": "Left"|"Right"}
+    hand_frames: int = 0  # frames with at least one hand
+    events: list[dict] = field(default_factory=list)  # {"t": ms, "name": str, "hand": "Left"|"Right"}
 
     @property
     def presence(self) -> float:
         return self.hand_frames / self.frames if self.frames else 0.0
 
 
-def replay(video: Path, cfg: Optional[Config] = None, mirror: bool = True) -> ReplayResult:
+def replay(video: Path, cfg: Config | None = None, mirror: bool = True) -> ReplayResult:
     cfg = cfg or Config(classifier="rules")
     camera = Camera(video_path=str(video), mirror=mirror)
     pipeline = Pipeline(cfg, mirrored=mirror)
@@ -58,8 +58,12 @@ def replay(video: Path, cfg: Optional[Config] = None, mirror: bool = True) -> Re
     return result
 
 
-def compare(actual: ReplayResult, expected: Dict, ts_tol: int = TS_TOLERANCE_MS,
-            presence_tol: float = PRESENCE_TOLERANCE) -> List[str]:
+def compare(
+    actual: ReplayResult,
+    expected: dict,
+    ts_tol: int = TS_TOLERANCE_MS,
+    presence_tol: float = PRESENCE_TOLERANCE,
+) -> list[str]:
     """Differences between a run and the expected result; empty means pass."""
     problems = []
     if actual.frames != expected["frames"]:
@@ -74,17 +78,21 @@ def compare(actual: ReplayResult, expected: Dict, ts_tol: int = TS_TOLERANCE_MS,
     if names_a != names_e:
         problems.append(f"events {names_a} != expected {names_e}")
     else:
-        for a, e in zip(actual.events, exp_events):
+        for a, e in zip(actual.events, exp_events, strict=False):
             if abs(a["t"] - e["t"]) > ts_tol:
                 problems.append(f"{a['name']} at {a['t']} ms, expected {e['t']} ms (±{ts_tol})")
     return problems
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Replay a video through the hand pipeline.")
     p.add_argument("video", type=Path)
-    p.add_argument("--save", nargs="?", const=True, help="write the result as expected JSON (default: <video>.json)")
-    p.add_argument("--expect", nargs="?", const=True, help="compare against expected JSON (default: <video>.json)")
+    p.add_argument(
+        "--save", nargs="?", const=True, help="write the result as expected JSON (default: <video>.json)"
+    )
+    p.add_argument(
+        "--expect", nargs="?", const=True, help="compare against expected JSON (default: <video>.json)"
+    )
     p.add_argument("--classifier", choices=["rules", "ml"], default="rules")
     p.add_argument("--no-mirror", action="store_true")
     a = p.parse_args(argv)

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import List, Optional, Tuple
-
 
 class PoseDebouncer:
     """
@@ -17,16 +15,16 @@ class PoseDebouncer:
         self.hold_ms = hold_ms
         self.long_hold_ms = long_hold_ms
         self.refire_cooldown_ms = refire_cooldown_ms
-        self.active: Optional[str] = None
+        self.active: str | None = None
         self._active_since = 0
         self._long_fired = False
-        self._candidate: Optional[str] = None
+        self._candidate: str | None = None
         self._candidate_since = 0
-        self._last_ended: Optional[Tuple[str, int]] = None
+        self._last_ended: tuple[str, int] | None = None
 
-    def update(self, label: Optional[str], t_ms: int) -> List[Tuple[str, str]]:
+    def update(self, label: str | None, t_ms: int) -> list[tuple[str, str]]:
         """Returns a list of (kind, label) with kind in {"start", "hold", "end"}."""
-        out: List[Tuple[str, str]] = []
+        out: list[tuple[str, str]] = []
 
         if label != self._candidate:
             self._candidate, self._candidate_since = label, t_ms
@@ -42,14 +40,20 @@ class PoseDebouncer:
             if self.active is not None and not self._recently_ended(self.active, t_ms):
                 out.append(("start", self.active))
             elif self.active is not None:
-                self._long_fired = True   # a suppressed refire shouldn't sneak in a hold either
+                self._long_fired = True  # a suppressed refire shouldn't sneak in a hold either
 
-        if (self.active is not None and not self._long_fired
-                and t_ms - self._active_since >= self.long_hold_ms):
+        if (
+            self.active is not None
+            and not self._long_fired
+            and t_ms - self._active_since >= self.long_hold_ms
+        ):
             self._long_fired = True
             out.append(("hold", self.active))
         return out
 
     def _recently_ended(self, label: str, t_ms: int) -> bool:
-        return (self._last_ended is not None and self._last_ended[0] == label
-                and t_ms - self._last_ended[1] < self.refire_cooldown_ms)
+        return (
+            self._last_ended is not None
+            and self._last_ended[0] == label
+            and t_ms - self._last_ended[1] < self.refire_cooldown_ms
+        )
