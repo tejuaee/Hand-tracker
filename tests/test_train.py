@@ -58,3 +58,14 @@ def test_train_refuses_tiny_dataset(tmp_path):
         rec.toggle_recording()
     with pytest.raises(SystemExit, match="at least"):
         train(tmp_path, tmp_path / "m.joblib", verbose=False)
+
+
+def test_ml_classifier_rejects_model_with_wrong_feature_size(tmp_path):
+    import joblib
+
+    from handtracker.gestures.ml import MLClassifier
+
+    path = tmp_path / "old.joblib"
+    joblib.dump({"model": None, "feature_size": 3}, path)
+    with pytest.raises(ValueError, match="Retrain"):
+        MLClassifier(path)

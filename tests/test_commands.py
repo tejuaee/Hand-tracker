@@ -77,3 +77,17 @@ def test_invalid_bindings_rejected(bad):
 def test_repo_gestures_yaml_is_valid():
     bindings = load_bindings(PROJECT_ROOT / "gestures.yaml")
     assert "swipe_right" in bindings
+
+
+@pytest.mark.parametrize("text", ["- a\n- b\n", "bindings:\n  - fist\n", "42\n"])
+def test_malformed_file_raises_binding_error(tmp_path, text):
+    path = tmp_path / "g.yaml"
+    path.write_text(text)
+    with pytest.raises(BindingError, match="mapping"):
+        load_bindings(path)
+
+
+def test_empty_bindings_section_is_allowed(tmp_path):
+    path = tmp_path / "g.yaml"
+    path.write_text("bindings:\n")
+    assert load_bindings(path) == {}
