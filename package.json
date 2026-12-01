@@ -1,0 +1,12 @@
+{
+  "name": "hand-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "npm shortcuts for the Python Hand-tracker app",
+  "scripts": {
+    "dev": "bash scripts/dev.sh",
+    "test": "make test",
+    "check": "make check"
+  },
+  "license": "MIT"
+}
